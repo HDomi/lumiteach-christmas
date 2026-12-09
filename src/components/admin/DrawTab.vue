@@ -12,12 +12,13 @@ import {
   type DrawState,
 } from '../../lib/api'
 import { useAdminStore } from '../../lib/adminStore'
+import { exportDrawResults } from '../../lib/exportExcel'
 import { won } from '../../lib/format'
 import { useGiftStore } from '../../lib/giftStore'
 import { toast } from '../../lib/toast'
 
 const { gifts } = useGiftStore()
-const { members, privates } = useAdminStore()
+const { members, privates, ownerOf } = useAdminStore()
 const draw = ref<DrawState>({ participants: [], results: [], current: null })
 const unsub = subscribeDraw((d) => (draw.value = d))
 onBeforeUnmount(unsub)
@@ -51,6 +52,20 @@ async function addBulk() {
   await addParticipants(names.map((name) => ({ name })))
   bulk.value = ''
   toast(`${names.length}명을 추가했어요`, 'ok')
+}
+
+/* 내보내기 */
+const exporting = ref(false)
+async function exportExcel() {
+  exporting.value = true
+  try {
+    await exportDrawResults(draw.value, gifts.value, ownerOf)
+  } catch (e) {
+    console.error(e)
+    toast('엑셀 파일을 만들지 못했어요', 'error')
+  } finally {
+    exporting.value = false
+  }
 }
 
 /* 진행 */
@@ -122,7 +137,12 @@ async function reset() {
       </div>
 
       <div class="card">
-        <h3 class="section-title">결과</h3>
+        <div class="row between">
+          <h3 class="section-title">결과</h3>
+          <button class="btn btn-ghost btn-sm" :disabled="!draw.results.length || exporting" @click="exportExcel">
+            {{ exporting ? '만드는 중…' : '엑셀로 내보내기' }}
+          </button>
+        </div>
         <table class="admin-table">
           <thead>
             <tr><th>#</th><th>당첨자</th><th>선물</th><th class="num">가격</th></tr>
