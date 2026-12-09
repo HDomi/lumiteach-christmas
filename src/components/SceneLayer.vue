@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { parallax } from '../lib/parallax'
 import type { SnowScene } from '../scene/snowScene'
 
-const props = defineProps<{ layer: 'back' | 'front' }>()
+const props = defineProps<{ layer: 'back' | 'front'; paused?: boolean }>()
 const canvas = ref<HTMLCanvasElement>()
 const failed = ref(false)
 let scene: SnowScene | null = null
@@ -23,6 +23,7 @@ onMounted(async () => {
     })
     scene.setParallax(parallax.x, parallax.y)
     scene.start()
+    scene.setPaused(!!props.paused)
   } catch (e) {
     console.warn('WebGL 배경을 띄우지 못했습니다', e)
     failed.value = true
@@ -31,7 +32,18 @@ onMounted(async () => {
 
 watch(
   () => [parallax.x, parallax.y],
-  ([x, y]) => scene?.setParallax(x, y),
+  ([x, y]) => {
+    if (!props.paused) scene?.setParallax(x, y)
+  },
+)
+
+// 멈춘 동안은 시차도 반영하지 않는다 (다시 그리지 않도록)
+watch(
+  () => props.paused,
+  (p) => {
+    if (!p) scene?.setParallax(parallax.x, parallax.y)
+    scene?.setPaused(!!p)
+  },
 )
 
 onBeforeUnmount(() => {

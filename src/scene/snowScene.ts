@@ -139,6 +139,8 @@ export class SnowScene {
   private disposables: { dispose(): void }[] = []
   private raf = 0
   private running = false
+  /** 일시정지: 마지막 장면을 그대로 두고 그리기 루프를 멈춘다 (탭 복귀 때도 다시 돌지 않음) */
+  private paused = false
   private last = 0
   private time = 0
   private target = new THREE.Vector2()
@@ -183,7 +185,7 @@ export class SnowScene {
   }
 
   start() {
-    if (this.running) return
+    if (this.running || this.paused) return
     this.running = true
     this.last = performance.now()
     const loop = (t: number) => {
@@ -199,6 +201,19 @@ export class SnowScene {
   stop() {
     this.running = false
     cancelAnimationFrame(this.raf)
+  }
+
+  /** 완전 일시정지 / 재개. 멈출 때 현재 시차 위치로 한 장만 그려 둔다 */
+  setPaused(paused: boolean) {
+    if (this.paused === paused) return
+    this.paused = paused
+    if (paused) {
+      this.stop()
+      this.current.copy(this.target)
+      this.tick(0)
+    } else {
+      this.start()
+    }
   }
 
   dispose() {
@@ -234,6 +249,8 @@ export class SnowScene {
       const pr = (u as unknown as { uPixelRatio?: { value: number } }).uPixelRatio
       if (pr) pr.value = this.renderer.getPixelRatio()
     }
+    // 크기가 바뀌면 캔버스가 비워지므로 멈춘 상태에서도 한 장 다시 그린다
+    if (this.paused) this.tick(0)
   }
 
   private tick(dt: number) {
