@@ -69,11 +69,6 @@ watch(
             <RouterLink to="/join" class="small-link">다른 기기에서 이미 참여했어요 →</RouterLink>
           </div>
         </div>
-
-        <p class="foot">
-          <template v-if="session.member">{{ session.member.nickname }}님, </template>여러분의 소원으로 루미의 크리스마스를 완성해주세요.
-          <RouterLink to="/gifts" class="more">전체 목록 →</RouterLink>
-        </p>
       </div>
     </template>
 
@@ -120,13 +115,11 @@ watch(
 }
 .guest p { margin: 0 0 6px; line-height: 1.5; }
 .small-link { color: var(--gold); font-size: 14px; }
-.foot { margin: 0; text-align: center; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
-.more { color: var(--gold); margin-left: 6px; white-space: nowrap; }
 
 /*
  * 가로 화면 (16:9 모니터 · TV 등): 스크롤 없이 한 화면.
  * 위: 제목 / 가운데: 남은 높이를 다 쓰는 트리 / 아래: 통계 2칸 + 버튼 한 줄
- * 아래 줄의 세 칸은 같은 높이로 늘리고, 안내 문구는 그 아래 한 줄로 가운데 둔다.
+ * 아래 줄의 세 칸은 같은 높이로 늘린다.
  */
 @media (min-width: 900px) and (min-aspect-ratio: 4/3) {
   .main {
@@ -165,6 +158,5 @@ watch(
     padding: clamp(8px, 1.4vh, 18px) 14px;
   }
   .guest p { margin: 0; }
-  .foot { grid-column: 1 / -1; font-size: 13px; }
 }
 </style>
