@@ -77,21 +77,37 @@ watch(
 </template>
 
 <style scoped>
+/*
+ * 모든 화면 공통: 한 화면을 꽉 채운다 (아주 낮은 화면만 트리 최소 높이를 지키며 스크롤).
+ * 위: 제목 / 가운데: 남은 공간을 채우는 트리 (비율 유지, 가로는 패딩 안쪽까지만) / 아래: 통계 + 버튼 고정
+ */
 .main {
   position: relative;
   z-index: 2;
-  width: min(100%, 720px);
+  width: min(100%, 1280px);
+  min-height: calc(100dvh - var(--header-h, 58px));
   margin: 0 auto;
-  padding: 26px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 2.6vh, 26px) 20px max(clamp(16px, 3vh, 32px), env(safe-area-inset-bottom));
 }
-.hero { text-align: center; }
+.hero { flex: none; text-align: center; }
 .tag { margin: 0; color: var(--text-dim); letter-spacing: 0.03em; font-size: clamp(13px, 2.6vw, 17px); }
 .title { margin: 12px 0 10px; font-size: clamp(28px, 6vw, 40px); font-weight: 800; color: var(--cream); }
 .sub { margin: 0; color: var(--text); opacity: 0.9; font-size: clamp(14px, 2.8vw, 17px); }
-.loading { text-align: center; padding: 140px 0; color: var(--text-dim); }
+.loading { flex: 1; display: grid; place-items: center; color: var(--text-dim); }
 
-.tree-area { display: flex; justify-content: center; margin: 18px auto 10px; }
-.tree-box { position: relative; width: min(100%, 640px); }
+/* 남은 높이를 다 받는 칸. 트리는 이 칸의 가로 · 세로 중 먼저 닿는 쪽에 맞춰 비율대로 커진다 */
+.tree-area {
+  flex: 1 1 0;
+  min-height: 260px;
+  margin: clamp(10px, 2vh, 18px) 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tree-box { position: relative; width: min(100cqw, 100cqh * 1000 / 1100); }
 .empty {
   position: absolute;
   left: 0;
@@ -104,7 +120,7 @@ watch(
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
 }
 
-.bottom { display: flex; flex-direction: column; gap: 16px; }
+.bottom { flex: none; display: flex; flex-direction: column; gap: 16px; width: min(100%, 720px); margin: 0 auto; }
 .cta { text-align: center; }
 .big { font-size: 19px; padding: 18px; border-radius: 16px; }
 .guest {
@@ -117,26 +133,20 @@ watch(
 .small-link { color: var(--gold); font-size: 14px; }
 
 /*
- * 가로 화면 (16:9 모니터 · TV 등): 스크롤 없이 한 화면.
- * 위: 제목 / 가운데: 남은 높이를 다 쓰는 트리 / 아래: 통계 2칸 + 버튼 한 줄
+ * 가로 화면 (16:9 모니터 · TV 등): 아래를 통계 2칸 + 버튼 한 줄로 눕혀 트리 높이를 더 준다.
  * 아래 줄의 세 칸은 같은 높이로 늘린다.
  */
 @media (min-width: 900px) and (min-aspect-ratio: 4/3) {
   .main {
-    width: min(100%, 1280px);
     height: calc(100dvh - var(--header-h, 58px));
-    display: flex;
-    flex-direction: column;
     padding: clamp(10px, 2vh, 24px) 24px clamp(12px, 2.4vh, 28px);
     overflow: hidden;
   }
   .tag { font-size: clamp(12px, 1.6vh, 17px); }
   .title { margin: 0.6vh 0; font-size: clamp(26px, 4.2vh, 46px); }
   .sub { font-size: clamp(13px, 1.8vh, 18px); }
-  .tree-area { flex: 1; min-height: 0; margin: 1vh 0; }
-  .tree-box { height: 100%; width: auto; aspect-ratio: 1000 / 1100; max-width: 100%; }
+  .tree-area { min-height: 0; margin: 1vh 0; }
   .bottom {
-    flex: none;
     display: grid;
     grid-template-columns: 2fr 1.3fr;
     align-items: stretch;
