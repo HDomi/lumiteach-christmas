@@ -45,7 +45,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   eventTag: '2026 CHRISTMAS & YEAR-END PARTY',
   eventTitle: '루미친 크리스마스',
-  eventSubtitle: '루미티치 개발하랬더니 미친놈들이 축제를 열었다.',
+  eventSubtitle: '루미들아, 오늘은 서버내리자',
   eventDate: 0,
   deadline: 0,
   registrationOpen: true,
