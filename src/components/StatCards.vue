@@ -25,6 +25,7 @@ const d = computed(() => (props.open ? dday(props.deadline) : '마감'))
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 18px 12px;
   border-radius: var(--radius);

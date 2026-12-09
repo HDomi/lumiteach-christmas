@@ -67,11 +67,12 @@ watch(
             <p>공유받은 <strong>초대 링크</strong>로 참여하면 소원을 걸 수 있어요</p>
             <RouterLink to="/join" class="small-link">다른 기기에서 이미 참여했어요 →</RouterLink>
           </div>
-          <p class="foot">
-            <template v-if="session.member">{{ session.member.nickname }}님, </template>여러분의 소원으로 루미의 크리스마스를 완성해주세요.
-            <RouterLink to="/gifts" class="more">전체 목록 →</RouterLink>
-          </p>
         </div>
+
+        <p class="foot">
+          <template v-if="session.member">{{ session.member.nickname }}님, </template>여러분의 소원으로 루미의 크리스마스를 완성해주세요.
+          <RouterLink to="/gifts" class="more">전체 목록 →</RouterLink>
+        </p>
       </div>
     </template>
 
@@ -112,18 +113,19 @@ watch(
 .big { font-size: 19px; padding: 18px; border-radius: 16px; }
 .guest {
   padding: 16px;
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: rgba(16, 27, 52, 0.78);
   backdrop-filter: blur(6px);
 }
 .guest p { margin: 0 0 6px; line-height: 1.5; }
 .small-link { color: var(--gold); font-size: 14px; }
-.foot { margin: 14px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
+.foot { margin: 0; text-align: center; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
 .more { color: var(--gold); margin-left: 6px; white-space: nowrap; }
 
 /*
  * 가로 화면 (16:9 모니터 · TV 등): 스크롤 없이 한 화면.
  * 위: 제목 / 가운데: 남은 높이를 다 쓰는 트리 / 아래: 통계 2칸 + 버튼 한 줄
+ * 아래 줄의 세 칸은 같은 높이로 늘리고, 안내 문구는 그 아래 한 줄로 가운데 둔다.
  */
 @media (min-width: 900px) and (min-aspect-ratio: 4/3) {
   .main {
@@ -143,15 +145,25 @@ watch(
     flex: none;
     display: grid;
     grid-template-columns: 2fr 1.3fr;
-    align-items: center;
-    gap: 16px;
+    align-items: stretch;
+    gap: 10px 14px;
     width: min(100%, 1000px);
     margin: 0 auto;
   }
   .stats :deep(.stat) { padding: clamp(8px, 1.4vh, 18px) 12px; gap: 4px; }
   .stats :deep(.value) { font-size: clamp(20px, 3vh, 30px); }
+  .cta { display: flex; flex-direction: column; }
+  .cta > * { flex: 1; }
   .big { padding: clamp(12px, 1.8vh, 20px); }
-  .foot { margin-top: 8px; font-size: 13px; }
-  .guest { padding: 12px 14px; }
+  .guest {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: clamp(8px, 1.4vh, 18px) 14px;
+  }
+  .guest p { margin: 0; }
+  .foot { grid-column: 1 / -1; font-size: 13px; }
 }
 </style>
