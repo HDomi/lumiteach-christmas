@@ -32,8 +32,9 @@
 
 1. 저장소 **Settings → Pages → Source** 를 `GitHub Actions` 로.
 2. **Settings → Secrets and variables → Actions**
-   - **Variables** (공개돼도 되는 웹 구성값): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`
+   - **Secrets** (Variables 에 넣어도 됨): `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_DATABASE_URL`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`
    - **Secrets**: `ADMIN_PASSWORD` (어드민 비밀번호, 6자 이상), `FIREBASE_SERVICE_ACCOUNT` (5번 키 JSON 전체)
+   - 웹 구성값은 시크릿에 넣어도 빌드 결과물(공개 JS)에는 들어간다. 원래 공개돼도 되는 값이라 괜찮다.
 3. `main` 에 머지되면 `.github/workflows/deploy.yml` 이
    - 보안 규칙을 배포하고, `ADMIN_PASSWORD` 를 DB 의 `config/adminPassword` 에 써 넣는다 (이 경로는 규칙상 아무도 못 읽음)
    - 사이트를 빌드해 Pages 에 올린다. 비밀번호는 빌드 결과물에 들어가지 않는다.
