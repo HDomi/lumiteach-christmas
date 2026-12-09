@@ -24,9 +24,11 @@ export interface Ornament {
   color: OrnamentColor
 }
 
+/** 행사명: 관리자 설정이 아니라 코드에 고정 (美 는 붓글씨로 강조, EventTitle.vue) */
+export const EVENT_TITLE = '루美친 크리스마스'
+
 export interface Settings {
   eventTag: string
-  eventTitle: string
   eventSubtitle: string
   /** 행사 일시 (ms, 0 = 미정) */
   eventDate: number
@@ -44,7 +46,6 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   eventTag: '2026 CHRISTMAS & YEAR-END PARTY',
-  eventTitle: '루미친 크리스마스',
   eventSubtitle: '루미들아, 오늘은 서버내리자',
   eventDate: 0,
   deadline: 0,

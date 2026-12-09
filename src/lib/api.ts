@@ -64,7 +64,9 @@ export async function saveSettings(s: Settings) {
   const max = s.maxPerMember > 0 ? s.maxPerMember : UNLIMITED_SLOTS
   const allowedSlots: Record<string, true> = {}
   for (let i = 1; i <= max; i++) allowedSlots[slotKey(i)] = true
-  await set(ref(db, 'settings'), { ...s, allowedSlots })
+  // 예전에 저장된 행사명(eventTitle)은 이제 코드에 고정이라 저장할 때 지운다
+  const { eventTitle: _legacy, ...rest } = s as Settings & { eventTitle?: string }
+  await set(ref(db, 'settings'), { ...rest, allowedSlots })
 }
 
 export const slotKey = (i: number) => `s${String(i).padStart(2, '0')}`

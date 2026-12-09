@@ -7,7 +7,6 @@ import { toast } from '../../lib/toast'
 
 const form = reactive({
   eventTag: '',
-  eventTitle: '',
   eventSubtitle: '',
   eventDate: '',
   deadline: '',
@@ -22,7 +21,6 @@ function load() {
   const s = session.settings
   Object.assign(form, {
     eventTag: s.eventTag,
-    eventTitle: s.eventTitle,
     eventSubtitle: s.eventSubtitle,
     eventDate: toLocalInput(s.eventDate),
     deadline: toLocalInput(s.deadline),
@@ -41,7 +39,6 @@ async function save() {
     await saveSettings({
       ...session.settings,
       eventTag: form.eventTag.trim(),
-      eventTitle: form.eventTitle.trim() || '루미친 크리스마스',
       eventSubtitle: form.eventSubtitle.trim(),
       eventDate: fromLocalInput(form.eventDate),
       deadline: fromLocalInput(form.deadline),
@@ -62,7 +59,6 @@ async function save() {
   <form class="card settings" @input="dirty = true" @change="dirty = true" @submit.prevent="save">
     <h3 class="section-title">행사 정보</h3>
     <div class="field"><label>상단 영문 문구</label><input v-model="form.eventTag" class="input" /></div>
-    <div class="field"><label>행사명</label><input v-model="form.eventTitle" class="input" /></div>
     <div class="field"><label>소개 문구</label><input v-model="form.eventSubtitle" class="input" /></div>
     <div class="two">
       <div class="field"><label>행사 일시</label><input v-model="form.eventDate" class="input" type="datetime-local" /></div>

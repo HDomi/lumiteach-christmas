@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import EventTitle from '../components/EventTitle.vue'
 import { dateTime, dday, won } from '../lib/format'
 import { session } from '../lib/session'
-import { RANKS } from '../lib/types'
+import { EVENT_TITLE, RANKS } from '../lib/types'
 
 const s = computed(() => session.settings)
 </script>
@@ -10,7 +11,7 @@ const s = computed(() => session.settings)
 <template>
   <main class="page">
     <p class="kicker">{{ s.eventTag }}</p>
-    <h1 class="page-title">{{ s.eventTitle }} 행사 안내</h1>
+    <h1 class="page-title"><EventTitle :text="EVENT_TITLE" /> 행사 안내</h1>
     <p class="page-desc">한 해 동안 고생한 루미티치 구성원들과 함께하는 연말 대만찬 & 크리스마스 선물 뽑기!</p>
 
     <section class="card block">

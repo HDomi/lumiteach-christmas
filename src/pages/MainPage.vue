@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import EventTitle from '../components/EventTitle.vue'
 import GiftModal from '../components/GiftModal.vue'
 import StatCards from '../components/StatCards.vue'
 import WishTree from '../components/WishTree.vue'
 import { useGiftStore } from '../lib/giftStore'
 import { requestTiltPermission } from '../lib/parallax'
 import { session } from '../lib/session'
-import type { Gift } from '../lib/types'
+import { EVENT_TITLE, type Gift } from '../lib/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,7 +41,7 @@ watch(
   <main class="main" @click.once="requestTiltPermission">
     <section class="hero">
       <p class="tag">{{ s.eventTag }}</p>
-      <h1 class="title">{{ s.eventTitle }}</h1>
+      <h1 class="title"><EventTitle :text="EVENT_TITLE" /></h1>
       <p class="sub">{{ s.eventSubtitle }}</p>
     </section>
 
