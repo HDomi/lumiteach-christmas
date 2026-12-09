@@ -36,12 +36,33 @@ watch(
   },
 )
 
-/* 첫 진입 인트로 영상: 들어올 때 한 번만 재생 (링크 확인이 끝나면), 못 쓰는 링크면 바로 걷는다.
-   오른쪽 아래 버튼으로 다시 볼 수 있다 (key 를 바꿔 처음부터 다시 띄운다) */
-const intro = ref(true)
+/* 인트로 영상: 이 기기에서 처음 한 번만 재생 (끝까지 보면 localStorage 에 기록), 못 쓰는 링크면 바로 걷는다.
+   오른쪽 아래 버튼은 기록을 지우고 처음부터 다시 띄운다 (key 를 바꿔 새로 마운트) */
+const INTRO_KEY = 'tv-intro-played'
+const introPlayed = () => {
+  try {
+    return localStorage.getItem(INTRO_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const intro = ref(!introPlayed())
 const introKey = ref(0)
 watch(status, (v) => v === 'invalid' && (intro.value = false))
+function onIntroDone() {
+  intro.value = false
+  try {
+    localStorage.setItem(INTRO_KEY, '1')
+  } catch {
+    /* 저장이 막혀 있으면 다음에 또 재생될 뿐 */
+  }
+}
 function replayIntro() {
+  try {
+    localStorage.removeItem(INTRO_KEY)
+  } catch {
+    /* 무시 */
+  }
   panelOpen.value = false
   introKey.value++
   intro.value = true
@@ -143,7 +164,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
 <template>
   <main :class="['tv', { idle, open: panelOpen }]">
-    <TvIntro v-if="intro" :key="introKey" :fade-in="introKey > 0" :ready="status === 'ok'" @done="intro = false" />
+    <TvIntro v-if="intro" :key="introKey" :fade-in="introKey > 0" :ready="status === 'ok'" @done="onIntroDone" />
     <div v-if="status === 'checking'" class="msg">TV 화면을 준비하는 중…</div>
     <div v-else-if="status === 'invalid'" class="msg">
       <h1>사용할 수 없는 TV 링크예요</h1>

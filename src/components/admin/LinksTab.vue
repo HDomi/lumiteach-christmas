@@ -47,7 +47,7 @@ const expired = (exp: number) => exp > 0 && Date.now() > exp
 <template>
   <section class="grid">
     <div class="card">
-      <h3 class="section-title">💌 초대 링크</h3>
+      <h3 class="section-title">초대 링크</h3>
       <p class="muted small">구성원에게 이 링크를 공유하면 닉네임을 정하고 소원을 걸 수 있어요.</p>
       <div class="row add">
         <input v-model="inviteLabel" class="input input-sm" placeholder="이름 (예: 전체 공지용)" />
@@ -77,7 +77,7 @@ const expired = (exp: number) => exp > 0 && Date.now() > exp
     </div>
 
     <div class="card">
-      <h3 class="section-title">📺 TV 링크</h3>
+      <h3 class="section-title">TV 링크</h3>
       <p class="muted small">회의실 TV 에서 열면 등록 없이 트리만 크게 보여 줘요. 행사가 끝나면 꺼 주세요.</p>
       <div class="row add">
         <input v-model="tvLabel" class="input input-sm" placeholder="이름 (예: 회의실 TV)" />
