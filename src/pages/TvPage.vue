@@ -247,7 +247,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
   padding: 2vh 4vh;
   border-radius: 999px;
   background: var(--red);
-  color: #fff4e4;
+  color: #ffffff;
   font-size: 2.8vh;
   font-weight: 800;
   box-shadow: 0 2vh 6vh rgba(0, 0, 0, 0.45);

@@ -35,7 +35,7 @@ import { toasts } from '../lib/toast'
 }
 .toast.ok { border-color: rgba(120, 200, 150, 0.5); }
 .toast.error { border-color: rgba(255, 140, 130, 0.6); color: #ffd2cc; }
-.toast.gift { background: var(--red); color: #fff4e4; border-color: transparent; }
+.toast.gift { background: var(--red); color: #ffffff; border-color: transparent; }
 .toast-enter-active, .toast-leave-active { transition: all 0.3s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(12px); }
 </style>

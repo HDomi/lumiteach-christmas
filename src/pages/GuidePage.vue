@@ -77,7 +77,7 @@ const s = computed(() => session.settings)
 .kv { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0; }
 .kv dt { color: var(--text-dim); }
 .kv dd { margin: 0; font-weight: 600; }
-.pill { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--red); font-size: 12px; color: #fff4e4; }
+.pill { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--red); font-size: 12px; color: #ffffff; }
 .steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.9; }
 .rules { margin: 0; padding: 12px 14px 12px 30px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); line-height: 1.8; color: var(--text-dim); }
 .tbl { width: 100%; border-collapse: collapse; }

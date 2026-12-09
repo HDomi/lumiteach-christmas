@@ -11,9 +11,9 @@
   --gold-deep: #c9a65a;
   --red: #a63a43;
   --red-deep: #8c2f38;
-  --cream: #f4e7c5;
-  --text: #f1e6cb;
-  --text-dim: rgba(241, 230, 203, 0.68);
+  --cream: #ffffff;
+  --text: #ffffff;
+  --text-dim: rgba(255, 255, 255, 0.68);
   --tag-cream: #f3dca5;
   --tag-ivory: #f3e2c2;
   --tag-mint: #dbe5cd;
@@ -62,7 +62,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 }
 .btn:active { transform: scale(.98); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn-primary { background: var(--red); color: #fff4e4; }
+.btn-primary { background: var(--red); color: #ffffff; }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn-gold { background: var(--gold); color: #3a2c12; }
 .btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
