@@ -1,18 +1,18 @@
 <script setup lang="ts">
 // 플랫 일러스트 트리 + 오너먼트. 층마다 시차를 달리 줘서 3D 배경 위에 종이 디오라마처럼 보이게 한다.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { won } from '../lib/format'
 import { parallax } from '../lib/parallax'
 import {
   buildGarlands,
   buildSlots,
+  buildSparkles,
   CX,
   ornamentSize,
   STAR,
   starPoints,
+  tierArt,
   TIERS,
-  tierHalves,
-  TRUNK,
   VIEW_H,
   VIEW_W,
 } from '../lib/treeLayout'
@@ -35,7 +35,16 @@ const emit = defineEmits<{ select: [gift: Gift]; star: [] }>()
 
 const slots = buildSlots()
 const garlands = buildGarlands()
-const halves = TIERS.map(tierHalves)
+const art = TIERS.map(tierArt)
+/** 아랫단부터 그려야 윗단이 위에 겹친다 */
+const drawOrder = TIERS.map((_, i) => TIERS.length - 1 - i)
+const sparkles = buildSparkles()
+// 한 페이지에 트리가 둘 이상이어도 clipPath id 가 겹치지 않게
+const uid = useId()
+const sparklePath = (x: number, y: number, r: number) => {
+  const k = r * 0.22
+  return `M ${x} ${y - r} Q ${x + k} ${y - k} ${x + r} ${y} Q ${x + k} ${y + k} ${x} ${y + r} Q ${x - k} ${y + k} ${x - r} ${y} Q ${x - k} ${y - k} ${x} ${y - r} Z`
+}
 const starPts = starPoints(STAR.x, STAR.y, STAR.r)
 const starInner = starPoints(STAR.x, STAR.y + 4, STAR.r * 0.55)
 
@@ -136,22 +145,30 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
     <!-- 0. 트리 뒤 따뜻한 빛 -->
     <div class="layer glow" :style="shift(4)" />
 
-    <!-- 1. 바닥 그림자 + 나무 몸통 + 3단 잎 -->
+    <!-- 1. 나무 몸통 + 3단 잎 -->
     <svg class="layer" :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`" :style="shift(8)" aria-hidden="true">
-      <ellipse :cx="CX" cy="1062" rx="440" ry="44" fill="rgba(52, 72, 63, .7)" />
-      <rect :x="TRUNK.x" :y="TRUNK.y" :width="TRUNK.w" :height="TRUNK.h" rx="10" fill="#8a5d3b" />
-      <rect :x="TRUNK.x + TRUNK.w / 2" :y="TRUNK.y" :width="TRUNK.w / 2" :height="TRUNK.h" rx="10" fill="#744b2f" />
-      <g v-for="(h, i) in halves.slice().reverse()" :key="i">
-        <polygon :points="h.left" fill="var(--tree-light)" />
-        <polygon :points="h.right" fill="var(--tree-dark)" />
+      <defs>
+        <linearGradient :id="`${uid}-leaf`" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4d8f5e" />
+          <stop offset="1" stop-color="#3b7550" />
+        </linearGradient>
+        <clipPath v-for="(a, i) in art" :id="`${uid}-t${i}`" :key="i">
+          <path :d="a.outline" />
+        </clipPath>
+      </defs>
+      <path :d="`M ${CX - 40} 996 L ${CX + 40} 996 L ${CX + 54} 1076 Q ${CX} 1066 ${CX - 54} 1076 Z`" fill="#8a5d3b" />
+      <path :d="`M ${CX} 996 L ${CX + 40} 996 L ${CX + 54} 1076 Q ${CX + 28} 1070 ${CX} 1069 Z`" fill="#744b2f" />
+      <g v-for="i in drawOrder" :key="i">
+        <path :d="art[i].outline" :fill="`url(#${uid}-leaf)`" />
+        <g :clip-path="`url(#${uid}-t${i})`">
+          <!-- 윗단이 드리우는 그림자 -->
+          <path v-if="i > 0" :d="art[i - 1].cast" fill="rgba(8, 26, 18, .3)" />
+          <!-- 안쪽 가지층 -->
+          <path v-for="(b, bi) in art[i].bands" :key="bi" :d="b" fill="rgba(10, 34, 22, .24)" />
+          <path :d="art[i].snow" fill="#eef4f7" />
+          <path :d="art[i].shade" fill="rgba(10, 28, 40, .26)" />
+        </g>
       </g>
-      <!-- 윗단이 아랫단에 드리우는 그림자 -->
-      <polygon
-        v-for="(t, i) in TIERS.slice(0, 2)"
-        :key="`sh${i}`"
-        :points="`${CX - t.halfW * 0.98},${t.baseY} ${CX + t.halfW * 0.98},${t.baseY} ${CX + t.halfW * 0.82},${t.baseY + 22} ${CX - t.halfW * 0.82},${t.baseY + 22}`"
-        fill="rgba(10, 30, 20, .22)"
-      />
     </svg>
 
     <!-- 2. 가랜드 + 전구 + 선물상자 -->
@@ -168,6 +185,13 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
           :style="{ animationDelay: `${-((bi * 0.37 + gi * 0.61) % 2.4)}s` }"
         />
       </g>
+      <path
+        v-for="(sp, si) in sparkles"
+        :key="`sp${si}`"
+        class="spark"
+        :d="sparklePath(sp.x, sp.y, sp.r)"
+        :style="{ animationDelay: `${-((si * 0.83) % 3.6)}s` }"
+      />
       <!-- 왼쪽 빨간 상자 -->
       <g transform="translate(250 975)">
         <rect width="190" height="112" rx="8" fill="#a3363f" />
@@ -292,6 +316,16 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
   0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 225, 150, 0.9)); }
   50% { opacity: 0.45; filter: none; }
 }
+.spark {
+  fill: #fff6dc;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 3.6s ease-in-out infinite;
+}
+@keyframes spark {
+  0%, 60%, 100% { opacity: 0; scale: 0.3; }
+  75% { opacity: 0.95; scale: 1; }
+}
 .star-glow { animation: star-pulse 3.2s ease-in-out infinite; transform-origin: 50% 13.6%; }
 @keyframes star-pulse {
   0%, 100% { opacity: 0.55; }
@@ -301,7 +335,17 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
 /* 별 버튼: 닫혀 있을 때 통통 튀며 빛 고리를 내보내 '눌러 보세요' 를 알린다 */
 .star { transform-box: fill-box; transform-origin: center; transition: scale 0.3s ease; }
 .star.cta { animation: star-cta 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) infinite; }
-.star.cta .star-glow { animation-duration: 0.9s; }
+.star.cta .spark {
+  fill: #fff6dc;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 3.6s ease-in-out infinite;
+}
+@keyframes spark {
+  0%, 60%, 100% { opacity: 0; scale: 0.3; }
+  75% { opacity: 0.95; scale: 1; }
+}
+.star-glow { animation-duration: 0.9s; }
 @keyframes star-cta {
   0%, 55%, 100% { scale: 1; rotate: 0deg; }
   15% { scale: 1.18; rotate: -8deg; }
@@ -473,5 +517,6 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
 
 @media (prefers-reduced-motion: reduce) {
   .layer { transition: none; }
+  .spark { animation: none; opacity: 0.5; }
 }
 </style>

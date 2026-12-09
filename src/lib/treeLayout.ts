@@ -108,11 +108,126 @@ export function buildGarlands(): Garland[] {
   })
 }
 
-/** 폴리곤 문자열 */
-export const tierHalves = (t: Tier) => ({
-  left: `${CX},${t.apexY} ${CX - t.halfW},${t.baseY} ${CX},${t.baseY}`,
-  right: `${CX},${t.apexY} ${CX + t.halfW},${t.baseY} ${CX},${t.baseY}`,
-})
+/* ───────── 트리 실루엣 (종이 오림 느낌) ───────── */
+
+const f1 = (n: number) => n.toFixed(1)
+
+interface Seg {
+  to: Slot
+  /** 곡선 조절점 (없으면 직선) */
+  c?: Slot
+}
+
+const seg = ({ to, c }: Seg) => (c ? ` Q ${f1(c.x)} ${f1(c.y)} ${f1(to.x)} ${f1(to.y)}` : ` L ${f1(to.x)} ${f1(to.y)}`)
+
+/** 가지 끝(아래로 뾰족)을 잇는 물결선. 끝과 끝 사이는 rise 만큼 위로 파인다 */
+function scallop(tips: Slot[], rise: number, dy = 0): Seg[] {
+  return tips.slice(1).map((b, k) => {
+    const a = tips[k]
+    return { to: { x: b.x, y: b.y + dy }, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - rise + dy } }
+  })
+}
+
+/** 반폭 w 짜리 가지층의 아래 끝점들. 가운데가 droop 만큼 더 처진다 */
+function tipsAcross(y: number, w: number, droop: number, step = 105): Slot[] {
+  const n = Math.max(4, Math.round((w * 2) / step))
+  return Array.from({ length: n + 1 }, (_, j) => {
+    const s = j / n
+    return { x: CX - w + s * 2 * w, y: y + droop * Math.sin(Math.PI * s) }
+  })
+}
+
+/** 두 물결선 사이를 채운 띠 (그림자 · 눈) */
+function band(tips: Slot[], rise: number, dyTop: number, dyBottom: number, riseTop = rise) {
+  const back = [...tips].reverse()
+  const first = { x: tips[0].x, y: tips[0].y + dyBottom }
+  const turn = { x: back[0].x, y: back[0].y + dyTop }
+  return `M ${f1(first.x)} ${f1(first.y)}${scallop(tips, rise, dyBottom).map(seg).join('')} L ${f1(turn.x)} ${f1(turn.y)}${scallop(back, riseTop, dyTop).map(seg).join('')} Z`
+}
+
+/** 옆선에 가지 끝이 툭툭 튀어나오는 높이 (단 높이 비율) */
+const NOTCHES = [0.4, 0.7]
+const BOTTOM_RISE = 24
+const BOTTOM_DROOP = 14
+
+const bottomTips = (t: Tier) => tipsAcross(t.baseY, t.halfW, BOTTOM_DROOP)
+
+/** 꼭대기 → 왼쪽 아래 끝까지의 옆선 (꼭짓점 목록과 각 구간) */
+function leftSide(t: Tier): Seg[] {
+  const h = t.baseY - t.apexY
+  const out: Seg[] = []
+  let prev: Slot = { x: CX, y: t.apexY }
+  const curveTo = (to: Slot) => {
+    // 가지 사이는 살짝 안으로 오목하게
+    out.push({ to, c: { x: (prev.x + to.x) / 2 + 7, y: (prev.y + to.y) / 2 } })
+    prev = to
+  }
+  for (const f of NOTCHES) {
+    const y = t.apexY + f * h
+    const edge = halfWidthAt(t, y)
+    curveTo({ x: CX - edge - 18, y: y + 8 })
+    prev = { x: CX - halfWidthAt(t, y + 16) + 30, y: y + 16 }
+    out.push({ to: prev })
+  }
+  curveTo(bottomTips(t)[0])
+  return out
+}
+
+const mirror = (p: Slot): Slot => ({ x: 2 * CX - p.x, y: p.y })
+
+export interface TierArt {
+  /** 단 전체 실루엣 */
+  outline: string
+  /** 안쪽 가지층 아래 그림자 */
+  bands: string[]
+  /** 단 아래 끝에 쌓인 눈 */
+  snow: string
+  /** 오른쪽 어두운 면 */
+  shade: string
+  /** 이 단이 바로 아래 단에 드리우는 그림자 */
+  cast: string
+}
+
+export function tierArt(t: Tier): TierArt {
+  const apex = { x: CX, y: t.apexY }
+  const left = leftSide(t)
+  const bottom = bottomTips(t)
+  // 오른쪽 옆선은 왼쪽을 뒤집어 아래에서 위로 거슬러 올라간다
+  const leftPts = [apex, ...left.map((s) => s.to)]
+  const right: Seg[] = []
+  for (let k = left.length - 1; k >= 0; k--) {
+    const c = left[k].c
+    right.push({ to: mirror(leftPts[k]), c: c && mirror(c) })
+  }
+  const outline = `M ${apex.x} ${apex.y}${left.map(seg).join('')}${scallop(bottom, BOTTOM_RISE).map(seg).join('')}${right.map(seg).join('')} Z`
+
+  const h = t.baseY - t.apexY
+  const bands = NOTCHES.map((f) => {
+    const y = t.apexY + f * h + 6
+    return band(tipsAcross(y, halfWidthAt(t, y) + 12, 8, 92), 18, 0, 16)
+  })
+
+  return {
+    outline,
+    bands,
+    snow: band(bottom, BOTTOM_RISE, -15, 0, BOTTOM_RISE + 7),
+    shade: `M ${CX} ${t.apexY} Q ${CX + t.halfW * 0.03} ${(t.apexY + t.baseY) / 2} ${CX + t.halfW * 0.16} ${t.baseY + 40} L ${CX + t.halfW + 80} ${t.baseY + 40} L ${CX + t.halfW + 80} ${t.apexY - 40} L ${CX} ${t.apexY - 40} Z`,
+    cast: band(bottom, BOTTOM_RISE, 0, 26),
+  }
+}
+
+/** 트리 위에서 반짝이는 작은 별빛 자리 */
+export function buildSparkles(count = 18): (Slot & { r: number })[] {
+  const out: (Slot & { r: number })[] = []
+  for (let i = 1; i < 5000 && out.length < count; i++) {
+    const x = CX - 470 + ((0.31 + 0.7548776662 * i) % 1) * 940
+    const y = 200 + ((0.17 + 0.5698402910 * i) % 1) * 760
+    if (!insideTree(x, y, 22)) continue
+    if (out.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < 120 * 120)) continue
+    out.push({ x, y, r: 7 + (i % 3) * 3 })
+  }
+  return out
+}
 
 export function starPoints(cx: number, cy: number, r: number, inner = 0.45) {
   const pts: string[] = []
