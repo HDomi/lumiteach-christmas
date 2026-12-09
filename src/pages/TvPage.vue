@@ -4,6 +4,7 @@ import QRCode from 'qrcode'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DrawOverlay from '../components/DrawOverlay.vue'
+import TvIntro from '../components/TvIntro.vue'
 import WishTree from '../components/WishTree.vue'
 import { subscribeDraw, watchDisplay, type DrawState } from '../lib/api'
 import { dday, won } from '../lib/format'
@@ -34,6 +35,17 @@ watch(
     else if (active === false) status.value = 'invalid'
   },
 )
+
+/* 첫 진입 인트로 영상: 들어올 때 한 번만 재생 (링크 확인이 끝나면), 못 쓰는 링크면 바로 걷는다.
+   오른쪽 아래 버튼으로 다시 볼 수 있다 (key 를 바꿔 처음부터 다시 띄운다) */
+const intro = ref(true)
+const introKey = ref(0)
+watch(status, (v) => v === 'invalid' && (intro.value = false))
+function replayIntro() {
+  panelOpen.value = false
+  introKey.value++
+  intro.value = true
+}
 
 /* 오른쪽 정보 패널: 기본은 나무만, 별을 누르면 열고 닫는다 */
 const panelOpen = ref(false)
@@ -131,6 +143,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
 <template>
   <main :class="['tv', { idle, open: panelOpen }]">
+    <TvIntro v-if="intro" :key="introKey" :fade-in="introKey > 0" :ready="status === 'ok'" @done="intro = false" />
     <div v-if="status === 'checking'" class="msg">TV 화면을 준비하는 중…</div>
     <div v-else-if="status === 'invalid'" class="msg">
       <h1>사용할 수 없는 TV 링크예요</h1>
@@ -179,6 +192,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
       <DrawOverlay :state="draw" :gifts="gifts" />
       <button class="fs" type="button" @click="fullscreen">⛶ 전체화면</button>
+      <button v-if="!intro" class="replay" type="button" title="인트로 다시 재생" @click="replayIntro">↻ 인트로</button>
     </template>
   </main>
 </template>
@@ -268,4 +282,21 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
   transition: opacity 0.4s;
 }
 .idle .fs { opacity: 0; }
+/* 인트로 다시 재생: 오른쪽 아래에 작게, 커서가 멈추면 숨긴다 */
+.replay {
+  position: fixed;
+  right: 2vh;
+  bottom: 2vh;
+  z-index: 70;
+  border: 1px solid var(--line);
+  background: rgba(6, 12, 28, 0.5);
+  border-radius: 1vh;
+  padding: 0.5vh 1.1vh;
+  font-size: 1.4vh;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity 0.4s;
+}
+.replay:hover { opacity: 1; }
+.idle .replay { opacity: 0; }
 </style>
