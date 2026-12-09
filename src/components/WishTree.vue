@@ -24,10 +24,14 @@ const props = withDefaults(
     gifts: Gift[]
     mode?: 'main' | 'tv'
     highlightId?: string | null
+    /** 별을 버튼으로 쓴다 (TV 화면의 정보 패널 토글) */
+    starButton?: boolean
+    /** 별 버튼이 연 패널이 열려 있는지 (닫혀 있을 때만 '눌러 보세요' 연출) */
+    starActive?: boolean
   }>(),
-  { mode: 'main', highlightId: null },
+  { mode: 'main', highlightId: null, starButton: false, starActive: false },
 )
-const emit = defineEmits<{ select: [gift: Gift] }>()
+const emit = defineEmits<{ select: [gift: Gift]; star: [] }>()
 
 const slots = buildSlots()
 const garlands = buildGarlands()
@@ -237,11 +241,24 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
           <feGaussianBlur stdDeviation="14" />
         </filter>
       </defs>
-      <polygon class="star-glow" :points="starPts" fill="#ffe39a" filter="url(#star-glow)" />
-      <polygon :points="starPts" fill="#f0d27e" />
-      <polygon :points="starInner" fill="#f8e3a6" opacity=".55" />
-
+      <g :class="['star', { cta: starButton && !starActive }]">
+        <polygon class="star-glow" :points="starPts" fill="#ffe39a" filter="url(#star-glow)" />
+        <polygon :points="starPts" fill="#f0d27e" />
+        <polygon :points="starInner" fill="#f8e3a6" opacity=".55" />
+      </g>
     </svg>
+
+    <!-- 5. 별 버튼 (TV: 정보 패널 토글) -->
+    <div v-if="starButton" class="layer star-hit-layer" :style="shift(22)">
+      <button
+        type="button"
+        :class="['star-hit', { cta: !starActive }]"
+        :style="{ left: pct(STAR.x, VIEW_W), top: pct(STAR.y, VIEW_H), width: pct(STAR.r * 2.4, VIEW_W) }"
+        :aria-label="starActive ? '정보 패널 닫기' : '정보 패널 열기'"
+        :aria-expanded="starActive"
+        @click="emit('star')"
+      />
+    </div>
   </div>
 </template>
 
@@ -279,6 +296,47 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
 @keyframes star-pulse {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 0.95; }
+}
+
+/* 별 버튼: 닫혀 있을 때 통통 튀며 빛 고리를 내보내 '눌러 보세요' 를 알린다 */
+.star { transform-box: fill-box; transform-origin: center; transition: scale 0.3s ease; }
+.star.cta { animation: star-cta 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) infinite; }
+.star.cta .star-glow { animation-duration: 0.9s; }
+@keyframes star-cta {
+  0%, 55%, 100% { scale: 1; rotate: 0deg; }
+  15% { scale: 1.18; rotate: -8deg; }
+  30% { scale: 0.96; rotate: 6deg; }
+  42% { scale: 1.06; rotate: 0deg; }
+}
+.star-hit-layer { pointer-events: none; z-index: 60; }
+.star-hit {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.star-hit:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+.star-hit.cta::before,
+.star-hit.cta::after {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  border: 0.5cqw solid rgba(255, 227, 154, 0.85);
+  box-shadow: 0 0 2cqw rgba(255, 214, 140, 0.6);
+  animation: star-ring 1.8s ease-out infinite;
+  pointer-events: none;
+}
+.star-hit.cta::after { animation-delay: 0.6s; }
+@keyframes star-ring {
+  0% { scale: 0.55; opacity: 0; }
+  20% { opacity: 1; }
+  100% { scale: 1.7; opacity: 0; }
 }
 
 /* 오너먼트 */

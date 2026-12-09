@@ -35,6 +35,13 @@ watch(
   },
 )
 
+/* 오른쪽 정보 패널: 기본은 나무만, 별을 누르면 열고 닫는다 */
+const panelOpen = ref(false)
+// 패널이 열려 있으면 패널 바깥(나무 영역)을 누를 때 닫는다. 별은 자체 토글이라 제외
+function onStageClick(e: MouseEvent) {
+  if (panelOpen.value && !(e.target as Element).closest('.star-hit')) panelOpen.value = false
+}
+
 /* 하이라이트: 몇 초마다 오너먼트 하나씩 크게 */
 const highlight = ref<string | null>(null)
 let hlIdx = 0
@@ -123,7 +130,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 </script>
 
 <template>
-  <main :class="['tv', { idle }]">
+  <main :class="['tv', { idle, open: panelOpen }]">
     <div v-if="status === 'checking'" class="msg">TV 화면을 준비하는 중…</div>
     <div v-else-if="status === 'invalid'" class="msg">
       <h1>사용할 수 없는 TV 링크예요</h1>
@@ -131,33 +138,38 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
     </div>
 
     <template v-else>
-      <section class="stage">
+      <section class="stage" @click="onStageClick">
         <div class="tree">
-          <WishTree :gifts="gifts" mode="tv" :highlight-id="highlight" />
+          <WishTree
+            :gifts="gifts"
+            mode="tv"
+            :highlight-id="highlight"
+            star-button
+            :star-active="panelOpen"
+            @star="panelOpen = !panelOpen"
+          />
         </div>
       </section>
 
-      <aside class="side">
-        <p class="tag">{{ s.eventTag }}</p>
-        <h1 class="title">{{ s.eventTitle }}</h1>
-        <p class="sub">{{ s.eventSubtitle }}</p>
+      <aside class="side" :aria-hidden="!panelOpen" :inert="!panelOpen">
+        <div class="side-inner">
+          <div class="stats">
+            <div><span>등록된 소원</span><strong>{{ gifts.length }}개</strong></div>
+            <div><span>등록 마감</span><strong>{{ s.registrationOpen ? dday(s.deadline) : '마감' }}</strong></div>
+          </div>
 
-        <div class="stats">
-          <div><span>등록된 소원</span><strong>{{ gifts.length }}개</strong></div>
-          <div><span>등록 마감</span><strong>{{ s.registrationOpen ? dday(s.deadline) : '마감' }}</strong></div>
-        </div>
+          <ul v-if="recent.length" class="recent">
+            <li v-for="g in recent" :key="g.id">
+              <span class="who">{{ g.anonymous ? '익명' : g.displayName }}</span>
+              <span class="what">{{ g.name }}</span>
+              <span class="price">{{ won(g.price) }}</span>
+            </li>
+          </ul>
 
-        <ul v-if="recent.length" class="recent">
-          <li v-for="g in recent" :key="g.id">
-            <span class="who">{{ g.anonymous ? '익명' : g.displayName }}</span>
-            <span class="what">{{ g.name }}</span>
-            <span class="price">{{ won(g.price) }}</span>
-          </li>
-        </ul>
-
-        <div v-if="qr" class="qr">
-          <img :src="qr" alt="초대 링크 QR" />
-          <p>폰으로 찍고<br /><strong>나의 소원 걸기</strong></p>
+          <div v-if="qr" class="qr">
+            <img :src="qr" alt="초대 링크 QR" />
+            <p>폰으로 찍고<br /><strong>나의 소원 걸기</strong></p>
+          </div>
         </div>
       </aside>
 
@@ -173,23 +185,46 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
 <style scoped>
 .tv {
+  --panel-w: max(340px, 30vw);
+  --slide: 0.6s cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   z-index: 2;
   height: 100dvh;
-  display: grid;
-  grid-template-columns: 1fr minmax(320px, 30vw);
-  gap: 2vw;
-  padding: 3vh 3vw;
+  display: flex;
   overflow: hidden;
 }
 .tv.idle { cursor: none; }
-.msg { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 2.4vh; }
-.stage { display: grid; place-items: end center; min-height: 0; }
+.msg { flex: 1; align-self: center; text-align: center; font-size: 2.4vh; }
+/* 나무 영역: 패널이 열리면 줄어들어 나무가 왼쪽으로 밀려난다 */
+.stage { flex: 1 1 0; min-width: 0; display: grid; place-items: end center; padding: 3vh 3vw; }
 .tree { width: min(100%, calc((100dvh - 6vh) * 0.909)); }
-.side { align-self: center; display: flex; flex-direction: column; gap: 2.2vh; }
-.tag { margin: 0; color: var(--text-dim); font-size: 1.7vh; letter-spacing: 0.05em; }
-.title { margin: 0; font-size: 5.4vh; font-weight: 900; color: var(--cream); line-height: 1.15; }
-.sub { margin: 0; font-size: 2vh; opacity: 0.9; }
+/* 정보 패널: 오른쪽 끝 · 위아래 끝까지 꽉 찬 dim 위에 내용을 올린다 */
+.side {
+  flex: 0 0 auto;
+  width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: rgba(4, 8, 20, 0.72);
+  backdrop-filter: blur(8px);
+  box-shadow: -2vh 0 6vh rgba(0, 0, 0, 0.35);
+  transition: width var(--slide);
+}
+.open .side { width: var(--panel-w); }
+.side-inner {
+  width: var(--panel-w);
+  height: 100%;
+  box-sizing: border-box;
+  padding: 4vh 2.6vw;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2.2vh;
+  opacity: 0;
+  translate: 12% 0;
+  transition: opacity 0.4s ease, translate var(--slide);
+}
+.open .side-inner { opacity: 1; translate: 0 0; transition-delay: 0.12s, 0s; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh; }
 .stats div { padding: 1.8vh; border-radius: 1.6vh; background: rgba(16, 27, 52, 0.78); text-align: center; backdrop-filter: blur(6px); }
 .stats span { display: block; color: var(--text-dim); font-size: 1.6vh; }
@@ -233,8 +268,4 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
   transition: opacity 0.4s;
 }
 .idle .fs { opacity: 0; }
-@media (max-aspect-ratio: 1/1) {
-  .tv { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100dvh; }
-  .side { order: -1; }
-}
 </style>
