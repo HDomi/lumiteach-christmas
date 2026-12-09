@@ -1,0 +1,90 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  # 보안 규칙 배포 + 어드민 비밀번호(시크릿)를 DB 의 config/adminPassword 에 써 넣는다.
+  # 필요한 시크릿: FIREBASE_SERVICE_ACCOUNT (서비스 계정 키 JSON), ADMIN_PASSWORD (6자 이상)
+  firebase:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Skip (시크릿 없음)
+        if: env.HAS_SA != 'true'
+        run: echo "FIREBASE_SERVICE_ACCOUNT 시크릿이 없어 규칙 · 비밀번호 배포를 건너뜁니다."
+      - if: env.HAS_SA == 'true'
+        run: npm ci
+      - name: Service account
+        if: env.HAS_SA == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - name: Deploy database rules
+        if: env.HAS_SA == 'true'
+        run: |
+          npm run rules
+          npx firebase deploy --only database --project "$PROJECT_ID" --non-interactive
+      - name: Set admin password
+        if: env.HAS_SA == 'true'
+        env:
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          if [ "${#ADMIN_PASSWORD}" -lt 6 ]; then echo "ADMIN_PASSWORD 시크릿이 없거나 6자 미만이라 건너뜁니다."; exit 0; fi
+          # 비밀번호가 명령줄 · 로그에 드러나지 않게 파일로 넘긴다
+          node -e 'process.stdout.write(JSON.stringify(process.env.ADMIN_PASSWORD))' > "$RUNNER_TEMP/pw.json"
+          npx firebase database:set /config/adminPassword "$RUNNER_TEMP/pw.json" --project "$PROJECT_ID" --force --non-interactive
+          rm -f "$RUNNER_TEMP/pw.json"
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build
+        env:
+          # 저장소 Settings > Secrets and variables > Actions > Variables (공개돼도 되는 웹 구성값)
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_USE_EMULATOR: 'false'
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: [firebase, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

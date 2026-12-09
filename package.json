@@ -1,0 +1,36 @@
+{
+  "name": "lumiteach-christmas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:emu": "firebase emulators:start --only auth,database --project demo-lumi-wish",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc -b",
+    "test:rules": "firebase emulators:exec --only auth,database --project demo-lumi-wish \"vitest run tests/rules\"",
+    "deploy:rules": "firebase deploy --only database",
+    "rules": "node scripts/build-rules.mjs",
+    "seed": "node scripts/seed-emulator.mjs"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0",
+    "vue": "^3.5.47",
+    "vue-router": "^5.6.1"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "firebase-tools": "^15.38.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.1"
+  }
+}

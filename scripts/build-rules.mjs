@@ -1,0 +1,243 @@
+// database.rules.json 생성기.
+// Realtime Database 규칙에는 함수가 없어서 같은 조건식을 반복해야 한다.
+// 조건식은 여기서 한 번만 정의하고 JSON 으로 펼쳐 쓴다.  실행: npm run rules
+import { writeFileSync } from 'node:fs'
+
+// 어드민: 이 기기(익명 로그인)가 adminSessions 에 적어 둔 값이 config/adminPassword 와 같을 때.
+// 비밀번호는 GitHub 시크릿 → 배포 때 Actions 가 config 에 써 넣는다 (config 는 아무도 못 읽음).
+// 비밀번호를 바꾸면 기존 어드민 기기도 바로 권한을 잃는다.
+const PW = "root.child('config').child('adminPassword')"
+const ADMIN = `(auth != null && ${PW}.isString() && ${PW}.val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === ${PW}.val())`
+const MY_MID = "root.child('uidMember').child(auth.uid).val()"
+const VIA = "root.child('viewers').child(auth.uid).child('via').val()"
+const VIEWER =
+  `(auth != null && (${VIA} === 'invite' || ${VIA} === 'claim' || ` +
+  `(${VIA} === 'display' && root.child('displays').child(root.child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true)))`
+const CAN_VIEW = `(${ADMIN} || ${VIEWER})`
+const S = (p) => `root.child('settings').child('${p}')`
+const NEW_ROOT = 'newData.parent().parent()'
+
+const str = (min, max) => `newData.isString() && newData.val().length >= ${min} && newData.val().length <= ${max}`
+const HTTP_URL = 'newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)'
+
+const giftCreate = [
+  "newData.hasChildren(['name', 'price', 'url', 'anonymous', 'ornament', 'createdAt', 'purchased', 'hasImage'])",
+  `${S('registrationOpen')}.val() === true`,
+  `(!${S('deadline')}.exists() || ${S('deadline')}.val() === 0 || now <= ${S('deadline')}.val())`,
+  `(!${S('priceCap')}.exists() || ${S('priceCap')}.val() === 0 || newData.child('price').val() <= ${S('priceCap')}.val())`,
+  "newData.child('createdAt').val() === now",
+  "newData.child('purchased').val() === false",
+  "!newData.child('purchasedPrice').exists()",
+  `root.child('members').child(${MY_MID} + '').exists()`,
+  `${NEW_ROOT}.child('giftOwners').child($gid).child('memberId').val() === ${MY_MID}`,
+  `((newData.child('anonymous').val() === true && !newData.child('displayName').exists()) || ` +
+    `(newData.child('anonymous').val() === false && newData.child('displayName').val() === root.child('members').child(${MY_MID} + '').child('nickname').val()))`,
+].join(' && ')
+
+const NICK_KEY = "newData.child('nickname').val().toLowerCase().replace(' ', '')"
+const memberCreate = [
+  "newData.hasChildren(['nickname', 'joinedAt', 'createdBy', 'inviteCode'])",
+  "newData.child('createdBy').val() === auth.uid",
+  "newData.child('joinedAt').val() === now",
+  "root.child('invites').child(newData.child('inviteCode').val()).child('active').val() === true",
+  "(root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val() === 0 || now < root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val())",
+  `${NEW_ROOT}.child('nicknames').child(${NICK_KEY}).val() === $mid`,
+  `${NEW_ROOT}.child('memberPrivate').child($mid).exists()`,
+  `${NEW_ROOT}.child('uidMember').child(auth.uid).val() === $mid`,
+].join(' && ')
+
+const CLAIM = `${NEW_ROOT}.child('claims').child(auth.uid)`
+const uidMemberValidate = [
+  'newData.isString()',
+  `(${ADMIN} || ` +
+    // 참여 등록: 같은 쓰기에서 내가 만든 새 참여자
+    `(!root.child('members').child(newData.val()).exists() && ${NEW_ROOT}.child('members').child(newData.val()).child('createdBy').val() === auth.uid) || ` +
+    // 다른 기기에서 다시 참여: 닉네임 + PIN 이 맞을 때
+    `(root.child('members').child(newData.val()).exists() && ${CLAIM}.child('memberId').val() === newData.val() && ` +
+    `${CLAIM}.child('pin').val() === root.child('memberPrivate').child(newData.val()).child('pin').val()))`,
+].join(' && ')
+
+const rules = {
+  rules: {
+    '.read': false,
+    '.write': false,
+
+    settings: {
+      '.read': true,
+      '.write': ADMIN,
+      registrationOpen: { '.validate': 'newData.isBoolean()' },
+      deadline: { '.validate': 'newData.isNumber()' },
+      eventDate: { '.validate': 'newData.isNumber()' },
+      priceCap: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
+      maxPerMember: { '.validate': 'newData.isNumber() && newData.val() >= 0 && newData.val() <= 99' },
+      // 1인당 개수 제한용: 허용 슬롯 키 목록 (어드민 저장 시 자동 생성)
+      allowedSlots: { $slot: { '.validate': 'newData.val() === true' } },
+    },
+
+    // 읽기 · 쓰기 모두 막음 (Admin SDK · 콘솔만 접근)
+    config: { '.read': false, '.write': false },
+
+    adminSessions: {
+      $uid: {
+        '.read': 'auth != null && auth.uid === $uid',
+        // 비밀번호가 맞을 때만 저장된다 (틀리면 거부). 지우기(로그아웃)는 언제나 가능
+        '.write': 'auth != null && auth.uid === $uid',
+        '.validate': `newData.isString() && newData.val() === ${PW}.val()`,
+      },
+    },
+
+    invites: {
+      '.read': ADMIN,
+      '.write': ADMIN,
+      $code: {
+        '.read': 'auth != null',
+        '.validate': "newData.hasChildren(['active', 'createdAt', 'expiresAt'])",
+      },
+    },
+
+    displays: {
+      '.read': ADMIN,
+      '.write': ADMIN,
+      $code: {
+        '.read': 'auth != null',
+        '.validate': "newData.hasChildren(['active', 'createdAt'])",
+      },
+    },
+
+    viewers: {
+      '.read': ADMIN,
+      $uid: {
+        '.read': 'auth != null && auth.uid === $uid',
+        '.write': `${ADMIN} || (auth != null && auth.uid === $uid && !data.exists())`,
+        '.validate':
+          `${ADMIN} || ` +
+          `((newData.child('via').val() === 'invite' || newData.child('via').val() === 'claim') && ${NEW_ROOT}.child('uidMember').child($uid).exists()) || ` +
+          "(newData.child('via').val() === 'display' && root.child('displays').child(newData.child('code').val() + '').child('active').val() === true)",
+      },
+    },
+
+    uidMember: {
+      '.read': ADMIN,
+      $uid: {
+        '.read': 'auth != null && auth.uid === $uid',
+        '.write': `${ADMIN} || (auth != null && auth.uid === $uid && !data.exists())`,
+        '.validate': uidMemberValidate,
+      },
+    },
+
+    claims: {
+      $uid: {
+        '.write': 'auth != null && auth.uid === $uid',
+        '.validate': "newData.hasChildren(['memberId', 'pin']) && newData.child('memberId').isString() && newData.child('pin').isString()",
+      },
+    },
+
+    members: {
+      '.read': ADMIN,
+      $mid: {
+        '.read': `auth != null && ${MY_MID} === $mid`,
+        '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
+        '.validate': `${ADMIN} || (${memberCreate})`,
+        nickname: { '.validate': `${str(2, 12)} && !newData.val().matches(/[.$#\\[\\]\\/]/)` },
+        joinedAt: { '.validate': 'newData.isNumber()' },
+        createdBy: { '.validate': 'newData.isString()' },
+        inviteCode: { '.validate': 'newData.isString()' },
+        $other: { '.validate': false },
+      },
+    },
+
+    memberPrivate: {
+      '.read': ADMIN,
+      $mid: {
+        '.write':
+          `${ADMIN} || (auth != null && !data.exists() && !root.child('members').child($mid).exists() && ` +
+          `${NEW_ROOT}.child('members').child($mid).child('createdBy').val() === auth.uid)`,
+        '.validate': "newData.hasChildren(['realName', 'pin'])",
+        realName: { '.validate': str(1, 20) },
+        pin: { '.validate': 'newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]$/)' },
+        $other: { '.validate': false },
+      },
+    },
+
+    nicknames: {
+      '.read': ADMIN,
+      $key: {
+        '.read': 'auth != null',
+        '.write': `${ADMIN} || (auth != null && !data.exists())`,
+        '.validate': `newData.isString() && ${NEW_ROOT}.child('members').child(newData.val()).child('nickname').val().toLowerCase().replace(' ', '') === $key`,
+      },
+    },
+
+    gifts: {
+      '.read': CAN_VIEW,
+      $gid: {
+        '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
+        '.validate': `${ADMIN} || (${giftCreate})`,
+        name: { '.validate': str(1, 60) },
+        price: { '.validate': 'newData.isNumber() && newData.val() > 0 && newData.val() < 100000000' },
+        url: { '.validate': HTTP_URL },
+        imageUrl: { '.validate': HTTP_URL },
+        hasImage: { '.validate': 'newData.isBoolean()' },
+        message: { '.validate': str(0, 300) },
+        anonymous: { '.validate': 'newData.isBoolean()' },
+        displayName: { '.validate': str(1, 12) },
+        ornament: {
+          '.validate': "newData.hasChildren(['shape', 'color'])",
+          shape: { '.validate': 'newData.isString() && newData.val().matches(/^(ball|bell|star|gift|drop)$/)' },
+          color: { '.validate': 'newData.isString() && newData.val().matches(/^(red|gold|green|pink|cream|blue)$/)' },
+          $other: { '.validate': false },
+        },
+        createdAt: { '.validate': 'newData.isNumber()' },
+        purchased: { '.validate': 'newData.isBoolean()' },
+        purchasedPrice: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
+        $other: { '.validate': false },
+      },
+    },
+
+    giftOwners: {
+      '.read': ADMIN,
+      $gid: {
+        '.read': `auth != null && data.child('memberId').val() === ${MY_MID}`,
+        '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
+        '.validate':
+          "newData.hasChildren(['memberId', 'slot']) && newData.child('slot').isString() && " +
+          `(${ADMIN} || (newData.child('memberId').val() === ${MY_MID} && ${NEW_ROOT}.child('gifts').child($gid).exists() && ` +
+          `${NEW_ROOT}.child('memberGifts').child(newData.child('memberId').val()).child(newData.child('slot').val()).val() === $gid))`,
+      },
+    },
+
+    memberGifts: {
+      $mid: {
+        '.read': `${ADMIN} || (auth != null && ${MY_MID} === $mid)`,
+        $slot: {
+          '.write': `${ADMIN} || (auth != null && ${MY_MID} === $mid && !data.exists() && newData.exists())`,
+          '.validate':
+            `newData.isString() && (${ADMIN} || (${S('allowedSlots')}.child($slot).val() === true && ` +
+            "newData.parent().parent().parent().child('giftOwners').child(newData.val()).child('memberId').val() === $mid))",
+        },
+      },
+    },
+
+    giftImages: {
+      '.read': CAN_VIEW,
+      $gid: {
+        '.write':
+          `${ADMIN} || (auth != null && !data.exists() && newData.exists() && ` +
+          `${NEW_ROOT}.child('giftOwners').child($gid).child('memberId').val() === ${MY_MID})`,
+        '.validate': "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 400000",
+      },
+    },
+
+    budget: { '.read': ADMIN, '.write': ADMIN },
+    draw: {
+      '.read': CAN_VIEW,
+      '.write': ADMIN,
+      // 같은 선물 · 같은 사람이 두 번 뽑히지 않게: 이미 있는 결과는 덮어쓸 수 없다 (초기화는 삭제로)
+      results: { $gid: { '.validate': '!data.exists()' } },
+      winners: { $pid: { '.validate': '!data.exists()' } },
+    },
+  },
+}
+
+writeFileSync(new URL('../database.rules.json', import.meta.url), JSON.stringify(rules, null, 2) + '\n')
+console.log('database.rules.json written')

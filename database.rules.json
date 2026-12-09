@@ -1,0 +1,223 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "settings": {
+      ".read": true,
+      ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "registrationOpen": {
+        ".validate": "newData.isBoolean()"
+      },
+      "deadline": {
+        ".validate": "newData.isNumber()"
+      },
+      "eventDate": {
+        ".validate": "newData.isNumber()"
+      },
+      "priceCap": {
+        ".validate": "newData.isNumber() && newData.val() >= 0"
+      },
+      "maxPerMember": {
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+      },
+      "allowedSlots": {
+        "$slot": {
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "config": {
+      ".read": false,
+      ".write": false
+    },
+    "adminSessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val() === root.child('config').child('adminPassword').val()"
+      }
+    },
+    "invites": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$code": {
+        ".read": "auth != null",
+        ".validate": "newData.hasChildren(['active', 'createdAt', 'expiresAt'])"
+      }
+    },
+    "displays": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$code": {
+        ".read": "auth != null",
+        ".validate": "newData.hasChildren(['active', 'createdAt'])"
+      }
+    },
+    "viewers": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && auth.uid === $uid && !data.exists())",
+        ".validate": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || ((newData.child('via').val() === 'invite' || newData.child('via').val() === 'claim') && newData.parent().parent().child('uidMember').child($uid).exists()) || (newData.child('via').val() === 'display' && root.child('displays').child(newData.child('code').val() + '').child('active').val() === true)"
+      }
+    },
+    "uidMember": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && auth.uid === $uid && !data.exists())",
+        ".validate": "newData.isString() && ((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (!root.child('members').child(newData.val()).exists() && newData.parent().parent().child('members').child(newData.val()).child('createdBy').val() === auth.uid) || (root.child('members').child(newData.val()).exists() && newData.parent().parent().child('claims').child(auth.uid).child('memberId').val() === newData.val() && newData.parent().parent().child('claims').child(auth.uid).child('pin').val() === root.child('memberPrivate').child(newData.val()).child('pin').val()))"
+      }
+    },
+    "claims": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['memberId', 'pin']) && newData.child('memberId').isString() && newData.child('pin').isString()"
+      }
+    },
+    "members": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$mid": {
+        ".read": "auth != null && root.child('uidMember').child(auth.uid).val() === $mid",
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && newData.exists())",
+        ".validate": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (newData.hasChildren(['nickname', 'joinedAt', 'createdBy', 'inviteCode']) && newData.child('createdBy').val() === auth.uid && newData.child('joinedAt').val() === now && root.child('invites').child(newData.child('inviteCode').val()).child('active').val() === true && (root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val() === 0 || now < root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val()) && newData.parent().parent().child('nicknames').child(newData.child('nickname').val().toLowerCase().replace(' ', '')).val() === $mid && newData.parent().parent().child('memberPrivate').child($mid).exists() && newData.parent().parent().child('uidMember').child(auth.uid).val() === $mid)",
+        "nickname": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 12 && !newData.val().matches(/[.$#\\[\\]\\/]/)"
+        },
+        "joinedAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "createdBy": {
+          ".validate": "newData.isString()"
+        },
+        "inviteCode": {
+          ".validate": "newData.isString()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "memberPrivate": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$mid": {
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && !root.child('members').child($mid).exists() && newData.parent().parent().child('members').child($mid).child('createdBy').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['realName', 'pin'])",
+        "realName": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+        },
+        "pin": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9][0-9][0-9][0-9]$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "nicknames": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$key": {
+        ".read": "auth != null",
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists())",
+        ".validate": "newData.isString() && newData.parent().parent().child('members').child(newData.val()).child('nickname').val().toLowerCase().replace(' ', '') === $key"
+      }
+    },
+    "gifts": {
+      ".read": "((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && (root.child('viewers').child(auth.uid).child('via').val() === 'invite' || root.child('viewers').child(auth.uid).child('via').val() === 'claim' || (root.child('viewers').child(auth.uid).child('via').val() === 'display' && root.child('displays').child(root.child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true))))",
+      "$gid": {
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && newData.exists())",
+        ".validate": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (newData.hasChildren(['name', 'price', 'url', 'anonymous', 'ornament', 'createdAt', 'purchased', 'hasImage']) && root.child('settings').child('registrationOpen').val() === true && (!root.child('settings').child('deadline').exists() || root.child('settings').child('deadline').val() === 0 || now <= root.child('settings').child('deadline').val()) && (!root.child('settings').child('priceCap').exists() || root.child('settings').child('priceCap').val() === 0 || newData.child('price').val() <= root.child('settings').child('priceCap').val()) && newData.child('createdAt').val() === now && newData.child('purchased').val() === false && !newData.child('purchasedPrice').exists() && root.child('members').child(root.child('uidMember').child(auth.uid).val() + '').exists() && newData.parent().parent().child('giftOwners').child($gid).child('memberId').val() === root.child('uidMember').child(auth.uid).val() && ((newData.child('anonymous').val() === true && !newData.child('displayName').exists()) || (newData.child('anonymous').val() === false && newData.child('displayName').val() === root.child('members').child(root.child('uidMember').child(auth.uid).val() + '').child('nickname').val())))",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "price": {
+          ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 100000000"
+        },
+        "url": {
+          ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)"
+        },
+        "imageUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)"
+        },
+        "hasImage": {
+          ".validate": "newData.isBoolean()"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length >= 0 && newData.val().length <= 300"
+        },
+        "anonymous": {
+          ".validate": "newData.isBoolean()"
+        },
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+        },
+        "ornament": {
+          ".validate": "newData.hasChildren(['shape', 'color'])",
+          "shape": {
+            ".validate": "newData.isString() && newData.val().matches(/^(ball|bell|star|gift|drop)$/)"
+          },
+          "color": {
+            ".validate": "newData.isString() && newData.val().matches(/^(red|gold|green|pink|cream|blue)$/)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "purchased": {
+          ".validate": "newData.isBoolean()"
+        },
+        "purchasedPrice": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "giftOwners": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "$gid": {
+        ".read": "auth != null && data.child('memberId').val() === root.child('uidMember').child(auth.uid).val()",
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && newData.exists())",
+        ".validate": "newData.hasChildren(['memberId', 'slot']) && newData.child('slot').isString() && ((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (newData.child('memberId').val() === root.child('uidMember').child(auth.uid).val() && newData.parent().parent().child('gifts').child($gid).exists() && newData.parent().parent().child('memberGifts').child(newData.child('memberId').val()).child(newData.child('slot').val()).val() === $gid))"
+      }
+    },
+    "memberGifts": {
+      "$mid": {
+        ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && root.child('uidMember').child(auth.uid).val() === $mid)",
+        "$slot": {
+          ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && root.child('uidMember').child(auth.uid).val() === $mid && !data.exists() && newData.exists())",
+          ".validate": "newData.isString() && ((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (root.child('settings').child('allowedSlots').child($slot).val() === true && newData.parent().parent().parent().child('giftOwners').child(newData.val()).child('memberId').val() === $mid))"
+        }
+      }
+    },
+    "giftImages": {
+      ".read": "((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && (root.child('viewers').child(auth.uid).child('via').val() === 'invite' || root.child('viewers').child(auth.uid).child('via').val() === 'claim' || (root.child('viewers').child(auth.uid).child('via').val() === 'display' && root.child('displays').child(root.child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true))))",
+      "$gid": {
+        ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && newData.exists() && newData.parent().parent().child('giftOwners').child($gid).child('memberId').val() === root.child('uidMember').child(auth.uid).val())",
+        ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 400000"
+      }
+    },
+    "budget": {
+      ".read": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())"
+    },
+    "draw": {
+      ".read": "((auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && (root.child('viewers').child(auth.uid).child('via').val() === 'invite' || root.child('viewers').child(auth.uid).child('via').val() === 'claim' || (root.child('viewers').child(auth.uid).child('via').val() === 'display' && root.child('displays').child(root.child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true))))",
+      ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
+      "results": {
+        "$gid": {
+          ".validate": "!data.exists()"
+        }
+      },
+      "winners": {
+        "$pid": {
+          ".validate": "!data.exists()"
+        }
+      }
+    }
+  }
+}
