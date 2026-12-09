@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { saveSettings } from '../../lib/api'
+import { saveSettings, wipeAllData } from '../../lib/api'
 import { formatPriceInput, fromLocalInput, parsePrice, toLocalInput } from '../../lib/format'
 import { session } from '../../lib/session'
 import { toast } from '../../lib/toast'
@@ -53,10 +53,31 @@ async function save() {
     toast('저장하지 못했어요', 'error')
   }
 }
+
+/* 전체 데이터 삭제: 확인 문구를 그대로 입력해야 지운다 */
+const WIPE_WORD = '전체 삭제'
+const wipeText = ref('')
+const wiping = ref(false)
+async function wipe() {
+  if (wipeText.value.trim() !== WIPE_WORD) return
+  if (!confirm('선물 · 참여자 · 초대/TV 링크 · 예산 · 추첨 데이터를 모두 지웁니다.\n되돌릴 수 없어요. 계속할까요?')) return
+  wiping.value = true
+  try {
+    await wipeAllData()
+    wipeText.value = ''
+    toast('모든 데이터를 지웠어요', 'ok')
+  } catch (e) {
+    console.error(e)
+    toast('지우지 못했어요 (보안 규칙이 배포됐는지 확인해 주세요)', 'error')
+  } finally {
+    wiping.value = false
+  }
+}
 </script>
 
 <template>
-  <form class="card settings" @input="dirty = true" @change="dirty = true" @submit.prevent="save">
+  <div class="settings">
+  <form class="card" @input="dirty = true" @change="dirty = true" @submit.prevent="save">
     <h3 class="section-title">행사 정보</h3>
     <div class="field"><label>상단 영문 문구</label><input v-model="form.eventTag" class="input" /></div>
     <div class="field"><label>소개 문구</label><input v-model="form.eventSubtitle" class="input" /></div>
@@ -92,10 +113,28 @@ async function save() {
       <button class="btn btn-primary" :disabled="!dirty">저장</button>
     </div>
   </form>
+
+  <section class="card danger-zone">
+    <h3 class="section-title danger">⚠️ 전체 데이터 삭제</h3>
+    <p class="hint">
+      선물 · 이미지 · 참여자(실명 · PIN) · 초대/TV 링크 · 예산 · 추첨 결과를 DB 에서 모두 지워요. 되돌릴 수 없어요.<br />
+      관리자 비밀번호와 위 설정은 남아요. 지우기 전에 필요하면 추첨 탭에서 엑셀로 받아 두세요.
+    </p>
+    <form class="row wipe" @submit.prevent="wipe">
+      <input v-model="wipeText" class="input input-sm" :placeholder="`'${WIPE_WORD}' 입력`" aria-label="확인 문구" />
+      <button class="btn btn-danger btn-sm" :disabled="wipeText.trim() !== WIPE_WORD || wiping">
+        {{ wiping ? '지우는 중…' : '모든 데이터 지우기' }}
+      </button>
+    </form>
+  </section>
+  </div>
 </template>
 
 <style scoped>
-.settings { max-width: 720px; }
+.settings { max-width: 720px; display: flex; flex-direction: column; gap: 16px; }
+.danger-zone { border-color: rgba(255, 140, 130, 0.45); }
+.danger-zone .hint { line-height: 1.6; margin: 0 0 12px; }
+.wipe .input { flex: 1; min-width: 160px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .mt { margin-top: 24px; }
 .mt-s { margin-top: 14px; }

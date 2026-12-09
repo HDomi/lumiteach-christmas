@@ -6,7 +6,7 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 const TS = { '.sv': 'timestamp' }
 let env: RulesTestEnvironment
@@ -270,5 +270,31 @@ describe('추첨', () => {
     await assertFails(db('admin').ref('draw/results/g1').set({ participantId: 'p2', drawnAt: 2, round: 2 }))
     await assertSucceeds(db('admin').ref('draw/results').remove())
     await assertSucceeds(db('u1').ref('draw').once('value'))
+  })
+})
+
+describe('전체 데이터 삭제', () => {
+  // src/lib/api.ts 의 WIPE_PATHS 와 같아야 한다
+  const WIPE = ['gifts', 'giftOwners', 'giftImages', 'memberGifts', 'members', 'memberPrivate', 'nicknames', 'uidMember', 'viewers', 'claims', 'invites', 'displays', 'budget', 'draw']
+  const wipe = Object.fromEntries(WIPE.map((k) => [k, null]))
+  beforeEach(async () => {
+    await join('u1', 'm1', '루미')
+    await db('u1').ref().update(giftPatch('m1', 'g1', 's01'))
+    await db('u1').ref('claims/u1').set({ memberId: 'm1', pin: '1234' })
+  })
+  it('어드민은 한 번에 모두 비울 수 있고, 비밀번호 · 세션 · 설정은 남는다', async () => {
+    await assertSucceeds(db('admin').ref().update(wipe))
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const v = (await ctx.database().ref().once('value')).val()
+      expect(Object.keys(v).sort()).toEqual(['adminSessions', 'config', 'settings'])
+    })
+  })
+  it('참여자는 비울 수 없다', async () => {
+    await assertFails(db('u1').ref().update(wipe))
+    await assertFails(db('u1').ref('gifts').remove())
+  })
+  it('어드민도 노드를 통째로 덮어쓸 수는 없다', async () => {
+    await assertFails(db('admin').ref('claims').set({ x: { memberId: 'm1', pin: '0000' } }))
+    await assertFails(db('admin').ref('memberGifts').set({ m9: { s01: 'g9' } }))
   })
 })

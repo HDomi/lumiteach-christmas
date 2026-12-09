@@ -8,6 +8,8 @@ import { writeFileSync } from 'node:fs'
 // 비밀번호를 바꾸면 기존 어드민 기기도 바로 권한을 잃는다.
 const PW = "root.child('config').child('adminPassword')"
 const ADMIN = `(auth != null && ${PW}.isString() && ${PW}.val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === ${PW}.val())`
+/** 관리자 '전체 데이터 삭제' 전용: 노드를 통째로 지우는 것만 허용한다 (노드 단위로 덮어쓰기는 안 됨) */
+const ADMIN_WIPE = `${ADMIN} && !newData.exists()`
 const MY_MID = "root.child('uidMember').child(auth.uid).val()"
 // 선물 · 이미지 · 추첨 결과는 사이트에 들어온 누구나(익명 로그인) 본다.
 // 쓰기는 초대 링크로 참여한 사람만, 실명 · PIN · 등록자 연결은 어드민만.
@@ -104,6 +106,7 @@ const rules = {
 
     viewers: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $uid: {
         '.read': 'auth != null && auth.uid === $uid',
         '.write': `${ADMIN} || (auth != null && auth.uid === $uid && !data.exists())`,
@@ -116,6 +119,7 @@ const rules = {
 
     uidMember: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $uid: {
         '.read': 'auth != null && auth.uid === $uid',
         '.write': `${ADMIN} || (auth != null && auth.uid === $uid && !data.exists())`,
@@ -124,6 +128,7 @@ const rules = {
     },
 
     claims: {
+      '.write': ADMIN_WIPE,
       $uid: {
         '.write': 'auth != null && auth.uid === $uid',
         '.validate': "newData.hasChildren(['memberId', 'pin']) && newData.child('memberId').isString() && newData.child('pin').isString()",
@@ -132,6 +137,7 @@ const rules = {
 
     members: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $mid: {
         '.read': `auth != null && ${MY_MID} === $mid`,
         '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
@@ -146,6 +152,7 @@ const rules = {
 
     memberPrivate: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $mid: {
         '.write':
           `${ADMIN} || (auth != null && !data.exists() && !root.child('members').child($mid).exists() && ` +
@@ -159,6 +166,7 @@ const rules = {
 
     nicknames: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $key: {
         '.read': 'auth != null',
         '.write': `${ADMIN} || (auth != null && !data.exists())`,
@@ -168,6 +176,7 @@ const rules = {
 
     gifts: {
       '.read': CAN_VIEW,
+      '.write': ADMIN_WIPE,
       $gid: {
         '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
         '.validate': `${ADMIN} || (${giftCreate})`,
@@ -194,6 +203,7 @@ const rules = {
 
     giftOwners: {
       '.read': ADMIN,
+      '.write': ADMIN_WIPE,
       $gid: {
         '.read': `auth != null && data.child('memberId').val() === ${MY_MID}`,
         '.write': `${ADMIN} || (auth != null && !data.exists() && newData.exists())`,
@@ -205,6 +215,7 @@ const rules = {
     },
 
     memberGifts: {
+      '.write': ADMIN_WIPE,
       $mid: {
         '.read': `${ADMIN} || (auth != null && ${MY_MID} === $mid)`,
         $slot: {
@@ -218,6 +229,7 @@ const rules = {
 
     giftImages: {
       '.read': CAN_VIEW,
+      '.write': ADMIN_WIPE,
       $gid: {
         '.write':
           `${ADMIN} || (auth != null && !data.exists() && newData.exists() && ` +

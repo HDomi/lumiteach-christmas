@@ -55,6 +55,23 @@ export const randomCode = (len = 8) => {
   return Array.from(bytes, (b) => abc[b % abc.length]).join('')
 }
 
+/* ───────── 전체 데이터 삭제 ───────── */
+
+/**
+ * 관리자 '전체 데이터 삭제'로 비우는 노드. 어드민 비밀번호(config) · 어드민 세션 · 설정은 남긴다
+ * (남기지 않으면 지운 사람도 관리자에서 쫓겨나고, 설정의 슬롯 목록이 없어져 소원 등록이 막힌다).
+ * 보안 규칙 테스트(tests/rules)의 목록과 같아야 한다.
+ */
+export const WIPE_PATHS = [
+  'gifts', 'giftOwners', 'giftImages', 'memberGifts',
+  'members', 'memberPrivate', 'nicknames', 'uidMember', 'viewers', 'claims',
+  'invites', 'displays', 'budget', 'draw',
+] as const
+
+export async function wipeAllData() {
+  await update(ref(db), Object.fromEntries(WIPE_PATHS.map((k) => [k, null])))
+}
+
 /* ───────── 설정 ───────── */
 
 export const subscribeSettings = (cb: (s: Settings) => void): Unsub =>
