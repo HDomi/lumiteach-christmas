@@ -5,14 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:emu": "firebase emulators:start --only auth,database --project demo-lumi-wish",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "test:rules": "firebase emulators:exec --only auth,database --project demo-lumi-wish \"vitest run tests/rules\"",
     "deploy:rules": "firebase deploy --only database",
-    "rules": "node scripts/build-rules.mjs",
-    "seed": "node scripts/seed-emulator.mjs"
+    "rules": "node scripts/build-rules.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",

@@ -10,7 +10,7 @@ import {
   subscribeMyViewer,
   subscribeSettings,
 } from './api'
-import { auth, USE_EMULATOR } from './firebase'
+import { auth } from './firebase'
 import { DEFAULT_SETTINGS, type Member, type Settings } from './types'
 
 interface State {
@@ -131,17 +131,31 @@ export async function adminSignOut() {
   if (session.uid) await closeAdminSession(session.uid)
 }
 
+const DEV_PW_KEY = 'dev-admin-pw'
+
+/** 로컬 개발 서버에서 쓸 어드민 비밀번호: .env.local 의 VITE_DEV_ADMIN_PASSWORD, 없으면 이 브라우저에서 한 번 성공한 비밀번호 */
+export const devAdminPassword = () =>
+  import.meta.env.DEV ? import.meta.env.VITE_DEV_ADMIN_PASSWORD || localStorage.getItem(DEV_PW_KEY) || '' : ''
+
+/** 로컬 개발 서버에서만: 직접 입력해 성공한 비밀번호를 기억해 다음부터 자동으로 들어간다 */
+export function devRememberAdminPassword(pw: string) {
+  if (import.meta.env.DEV) localStorage.setItem(DEV_PW_KEY, pw)
+}
+
 /**
- * 로컬 개발 서버(npm run dev)에서만: 어드민 화면에 비밀번호 없이 바로 들어간다.
- * 비밀번호는 .env.local 의 VITE_DEV_ADMIN_PASSWORD, 없으면 에뮬레이터 데모 비밀번호(npm run seed).
+ * 로컬 개발 서버(npm run dev)에서만: 어드민 화면에 비밀번호 입력 없이 바로 들어간다.
+ * 비밀번호는 devAdminPassword() (둘 다 없으면 처음 한 번만 직접 입력).
  * 운영 빌드에서는 import.meta.env.DEV 가 false 라 이 코드와 값이 통째로 빠진다.
  */
 export async function devAutoAdmin() {
   if (!import.meta.env.DEV) return
   if (session.isAdmin || sessionStorage.getItem('dev-admin-off')) return
-  const pw = import.meta.env.VITE_DEV_ADMIN_PASSWORD || (USE_EMULATOR ? 'lumi-admin-1225' : '')
+  const pw = devAdminPassword()
   if (!pw) return
   await whenProfileReady()
   if (session.isAdmin) return
-  await adminSignIn(pw).catch(() => console.warn('[dev] 자동 어드민 로그인 실패: VITE_DEV_ADMIN_PASSWORD 를 확인하세요'))
+  await adminSignIn(pw).catch(() => {
+    localStorage.removeItem(DEV_PW_KEY) // 비밀번호가 바뀌었으면 다음엔 다시 입력받는다
+    console.warn('[dev] 자동 어드민 로그인 실패: 비밀번호가 바뀌었는지 확인하세요')
+  })
 }

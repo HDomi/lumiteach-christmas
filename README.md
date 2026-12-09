@@ -47,18 +47,18 @@
 
 ```bash
 npm install
-npm run dev:emu          # Firebase 에뮬레이터 (Java 필요) — 터미널 1
-npm run seed             # 데모 데이터: 어드민 비밀번호 lumi-admin-1225, #/join/DEMO2026, #/tv/TVDEMO2026
-npm run dev              # http://localhost:5173 — 터미널 2
+npm run dev              # http://localhost:5173
 ```
 
-`.env.local` 의 `VITE_USE_EMULATOR=true` 면 에뮬레이터, `false` 면 실제 Firebase 에 붙는다.
+개발 서버도 **실제 Firebase(운영 DB)** 에 붙는다. 목업 · 에뮬레이터 데이터는 없다.
+`.env.example` 을 `.env.local` 로 복사해 Firebase 웹 앱 구성값을 채운다 (콘솔 > 프로젝트 설정, 또는 배포 사이트와 같은 값).
+개발 중에 바꾼 데이터는 운영 사이트에 그대로 보이니 조심한다.
 
 ## 검사
 
 ```bash
 npm run typecheck
-npm run test:rules       # 보안 규칙 테스트 (에뮬레이터를 띄워 실행)
+npm run test:rules       # 보안 규칙 테스트 (테스트 전용 에뮬레이터를 잠깐 띄워 실행, 실 DB 는 건드리지 않음)
 npm run build
 ```
 

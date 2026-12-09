@@ -6,11 +6,13 @@ import GiftsTab from '../components/admin/GiftsTab.vue'
 import LinksTab from '../components/admin/LinksTab.vue'
 import MembersTab from '../components/admin/MembersTab.vue'
 import SettingsTab from '../components/admin/SettingsTab.vue'
-import { adminSignIn, adminSignOut, devAutoAdmin, session } from '../lib/session'
+import { adminSignIn, adminSignOut, devAdminPassword, devAutoAdmin, devRememberAdminPassword, session } from '../lib/session'
 import { toast } from '../lib/toast'
 
 const password = ref('')
-devAutoAdmin() // 로컬 개발 서버에서만 동작
+// 로컬 개발 서버에서만: 비밀번호 입력 없이 자동으로 들어가는 동안 입력창 대신 '확인하는 중' 을 보여 준다
+const autoTrying = ref(import.meta.env.DEV && !!devAdminPassword() && !sessionStorage.getItem('dev-admin-off'))
+devAutoAdmin().finally(() => (autoTrying.value = false))
 const busy = ref(false)
 const error = ref('')
 
@@ -21,6 +23,7 @@ async function login() {
   error.value = ''
   try {
     await adminSignIn(password.value)
+    devRememberAdminPassword(password.value)
     password.value = ''
   } catch {
     error.value = '비밀번호가 맞지 않아요'
@@ -49,7 +52,7 @@ const current = computed(() => TABS.find((t) => t.key === tab.value)!.comp)
 
 <template>
   <main class="page admin">
-    <template v-if="!session.profileReady">
+    <template v-if="!session.profileReady || (autoTrying && !session.isAdmin)">
       <p class="muted center">확인하는 중…</p>
     </template>
 
