@@ -83,9 +83,19 @@ function giftPatch(mid: string, gid: string, slot: string, over: Record<string, 
 }
 
 describe('읽기 권한', () => {
-  it('참여하지 않은 사람은 선물을 못 읽는다', async () => {
-    await assertFails(db('stranger').ref('gifts').once('value'))
+  it('사이트에 들어온 사람(익명 로그인)은 누구나 선물 · 추첨 결과를 본다', async () => {
+    await assertSucceeds(db('stranger').ref('gifts').once('value'))
+    await assertSucceeds(db('stranger').ref('giftImages').once('value'))
+    await assertSucceeds(db('stranger').ref('draw').once('value'))
+  })
+  it('로그인 없는 직접 요청은 못 읽는다', async () => {
     await assertFails(db(null).ref('gifts').once('value'))
+  })
+  it('등록자 연결 · 참여자 목록은 어드민만 본다', async () => {
+    await join('u1', 'm1', '루미')
+    await assertFails(db('stranger').ref('giftOwners').once('value'))
+    await assertFails(db('stranger').ref('members').once('value'))
+    await assertSucceeds(db('admin').ref('giftOwners').once('value'))
   })
   it('설정은 누구나 읽는다 (안내 화면용)', async () => {
     await assertSucceeds(db(null).ref('settings').once('value'))
@@ -98,9 +108,11 @@ describe('읽기 권한', () => {
 })
 
 describe('초대 링크로 참여', () => {
-  it('유효한 초대 코드로 참여하면 선물을 읽을 수 있다', async () => {
+  it('유효한 초대 코드로 참여할 수 있다', async () => {
     await assertSucceeds(join('u1', 'm1', '루미'))
-    await assertSucceeds(db('u1').ref('gifts').once('value'))
+  })
+  it('초대 없이는 선물을 걸 수 없다', async () => {
+    await assertFails(db('stranger').ref().update(giftPatch('m1', 'g1', 's01')))
   })
   it('꺼졌거나 만료된 초대 코드로는 참여할 수 없다', async () => {
     await assertFails(join('u1', 'm1', '루미', 'OFF'))
@@ -137,12 +149,10 @@ describe('다른 기기에서 다시 참여 (닉네임 + PIN)', () => {
 })
 
 describe('TV 링크', () => {
-  it('켜진 TV 코드로 등록하면 보고, 끄면 못 본다', async () => {
-    await assertFails(db('tv').ref('viewers/tv').set({ via: 'display', code: 'NOPE', at: TS }))
-    await assertSucceeds(db('tv').ref('viewers/tv').set({ via: 'display', code: 'TV1', at: TS }))
-    await assertSucceeds(db('tv').ref('gifts').once('value'))
+  it('TV 링크 켜짐 여부는 누구나 확인할 수 있고, 바꾸는 건 어드민만', async () => {
+    await assertSucceeds(db('tv').ref('displays/TV1').once('value'))
+    await assertFails(db('tv').ref('displays/TV1/active').set(false))
     await assertSucceeds(db('admin').ref('displays/TV1/active').set(false))
-    await assertFails(db('tv').ref('gifts').once('value'))
   })
   it('TV 로는 선물을 걸 수 없다', async () => {
     await db('tv').ref('viewers/tv').set({ via: 'display', code: 'TV1', at: TS })
@@ -255,6 +265,7 @@ describe('추첨', () => {
   it('어드민만 쓰고, 이미 나간 선물 · 당첨자는 덮어쓸 수 없다', async () => {
     await join('u1', 'm1', '루미')
     await assertFails(db('u1').ref('draw/results/g1').set({ participantId: 'p1', drawnAt: 1, round: 1 }))
+    await assertFails(db('stranger').ref('draw/current').set({ round: 1 }))
     await assertSucceeds(db('admin').ref('draw/results/g1').set({ participantId: 'p1', drawnAt: 1, round: 1 }))
     await assertFails(db('admin').ref('draw/results/g1').set({ participantId: 'p2', drawnAt: 2, round: 2 }))
     await assertSucceeds(db('admin').ref('draw/results').remove())

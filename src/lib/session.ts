@@ -38,7 +38,8 @@ export const session = reactive<State>({
   settingsReady: false,
 })
 
-export const canView = computed(() => session.isAdmin || !!session.viewer)
+/** 선물 보기: 사이트에 들어온 누구나 (익명 로그인만 되면). 쓰기는 참여자만 */
+export const canView = computed(() => !!session.uid)
 
 let unsubs: (() => void)[] = []
 let unsubMember: (() => void) | null = null

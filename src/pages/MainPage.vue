@@ -6,7 +6,7 @@ import StatCards from '../components/StatCards.vue'
 import WishTree from '../components/WishTree.vue'
 import { useGiftStore } from '../lib/giftStore'
 import { requestTiltPermission } from '../lib/parallax'
-import { canView, session } from '../lib/session'
+import { session } from '../lib/session'
 import type { Gift } from '../lib/types'
 
 const route = useRoute()
@@ -34,10 +34,6 @@ watch(
   },
   { immediate: true },
 )
-
-function select(g: Gift) {
-  selected.value = g
-}
 </script>
 
 <template>
@@ -48,40 +44,34 @@ function select(g: Gift) {
       <p class="sub">{{ s.eventSubtitle }}</p>
     </section>
 
-    <template v-if="!ready">
-      <div class="loading" aria-busy="true">트리를 불러오는 중…</div>
-    </template>
-
-    <!-- 초대받지 않은 방문자 -->
-    <template v-else-if="!canView">
-      <div class="tree-wrap locked">
-        <WishTree :gifts="[]" />
-      </div>
-      <div class="card locked-card">
-        <h2>🔒 초대받은 루미티치 구성원만 볼 수 있어요</h2>
-        <p class="muted">공유받은 <strong>초대 링크</strong>로 들어와 닉네임을 정하면 트리에 소원을 걸 수 있어요.</p>
-        <RouterLink to="/join" class="btn btn-ghost btn-block">다른 기기에서 이미 참여했어요</RouterLink>
-      </div>
-    </template>
+    <div v-if="!ready" class="loading" aria-busy="true">트리를 불러오는 중…</div>
 
     <template v-else>
-      <div class="tree-wrap">
-        <WishTree :gifts="gifts" :highlight-id="focusId" @select="select" />
-        <p v-if="giftsReady && !gifts.length" class="empty">첫 번째 소원을 걸어 주세요 ✨</p>
+      <div class="tree-area">
+        <div class="tree-box">
+          <WishTree :gifts="gifts" :highlight-id="focusId" @select="selected = $event" />
+          <p v-if="giftsReady && !gifts.length" class="empty">첫 번째 소원을 걸어 주세요 ✨</p>
+        </div>
       </div>
 
-      <StatCards :count="gifts.length" :deadline="s.deadline" :open="!registrationClosed" />
+      <div class="bottom">
+        <StatCards class="stats" :count="gifts.length" :deadline="s.deadline" :open="!registrationClosed" />
 
-      <div class="cta">
-        <RouterLink v-if="session.memberId && !registrationClosed" to="/register" class="btn btn-primary btn-block big">
-          🎁 나의 소원 걸기
-        </RouterLink>
-        <button v-else-if="session.memberId" class="btn btn-primary btn-block big" disabled>소원 등록이 마감되었어요</button>
-        <RouterLink v-else-if="session.isAdmin" to="/admin" class="btn btn-ghost btn-block">관리자 화면으로</RouterLink>
-        <p class="foot">
-          <template v-if="session.member">{{ session.member.nickname }}님, </template>여러분의 소원으로 루미의 크리스마스를 완성해주세요.
-        </p>
-        <RouterLink to="/gifts" class="more">전체 선물 목록 보기 →</RouterLink>
+        <div class="cta">
+          <template v-if="session.memberId">
+            <RouterLink v-if="!registrationClosed" to="/register" class="btn btn-primary btn-block big">🎁 나의 소원 걸기</RouterLink>
+            <button v-else class="btn btn-primary btn-block big" disabled>소원 등록이 마감되었어요</button>
+          </template>
+          <RouterLink v-else-if="session.isAdmin" to="/admin" class="btn btn-ghost btn-block big">관리자 화면으로</RouterLink>
+          <div v-else class="guest">
+            <p>공유받은 <strong>초대 링크</strong>로 참여하면 소원을 걸 수 있어요</p>
+            <RouterLink to="/join" class="small-link">다른 기기에서 이미 참여했어요 →</RouterLink>
+          </div>
+          <p class="foot">
+            <template v-if="session.member">{{ session.member.nickname }}님, </template>여러분의 소원으로 루미의 크리스마스를 완성해주세요.
+            <RouterLink to="/gifts" class="more">전체 목록 →</RouterLink>
+          </p>
+        </div>
       </div>
     </template>
 
@@ -101,16 +91,10 @@ function select(g: Gift) {
 .tag { margin: 0; color: var(--text-dim); letter-spacing: 0.03em; font-size: clamp(13px, 2.6vw, 17px); }
 .title { margin: 12px 0 10px; font-size: clamp(28px, 6vw, 40px); font-weight: 800; color: var(--cream); }
 .sub { margin: 0; color: var(--text); opacity: 0.9; font-size: clamp(14px, 2.8vw, 17px); }
-.tree-wrap {
-  position: relative;
-  margin: 18px auto 10px;
-  width: min(100%, 640px);
-}
-@media (min-width: 700px) {
-  /* 데스크톱에서는 한 화면 안에 트리 전체가 들어오게 높이 기준으로 줄인다 */
-  .tree-wrap { width: min(100%, 640px, max(360px, (100svh - 300px) * 0.909)); }
-}
-.tree-wrap.locked { opacity: 0.55; filter: saturate(0.7); pointer-events: none; }
+.loading { text-align: center; padding: 140px 0; color: var(--text-dim); }
+
+.tree-area { display: flex; justify-content: center; margin: 18px auto 10px; }
+.tree-box { position: relative; width: min(100%, 640px); }
 .empty {
   position: absolute;
   left: 0;
@@ -122,12 +106,52 @@ function select(g: Gift) {
   color: var(--cream);
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
 }
-.loading { text-align: center; padding: 140px 0; color: var(--text-dim); }
-.cta { margin-top: 16px; text-align: center; }
+
+.bottom { display: flex; flex-direction: column; gap: 16px; }
+.cta { text-align: center; }
 .big { font-size: 19px; padding: 18px; border-radius: 16px; }
-.foot { margin: 16px 0 6px; color: var(--text-dim); }
-.more { color: var(--gold); font-size: 14px; }
-.locked-card { margin-top: -40px; position: relative; text-align: center; }
-.locked-card h2 { font-size: 18px; margin: 0 0 8px; }
-.locked-card p { margin: 0 0 16px; line-height: 1.6; }
+.guest {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(16, 27, 52, 0.78);
+  backdrop-filter: blur(6px);
+}
+.guest p { margin: 0 0 6px; line-height: 1.5; }
+.small-link { color: var(--gold); font-size: 14px; }
+.foot { margin: 14px 0 0; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
+.more { color: var(--gold); margin-left: 6px; white-space: nowrap; }
+
+/*
+ * 가로 화면 (16:9 모니터 · TV 등): 스크롤 없이 한 화면.
+ * 위: 제목 / 가운데: 남은 높이를 다 쓰는 트리 / 아래: 통계 2칸 + 버튼 한 줄
+ */
+@media (min-width: 900px) and (min-aspect-ratio: 4/3) {
+  .main {
+    width: min(100%, 1280px);
+    height: calc(100dvh - var(--header-h, 58px));
+    display: flex;
+    flex-direction: column;
+    padding: clamp(10px, 2vh, 24px) 24px clamp(12px, 2.4vh, 28px);
+    overflow: hidden;
+  }
+  .tag { font-size: clamp(12px, 1.6vh, 17px); }
+  .title { margin: 0.6vh 0; font-size: clamp(26px, 4.2vh, 46px); }
+  .sub { font-size: clamp(13px, 1.8vh, 18px); }
+  .tree-area { flex: 1; min-height: 0; margin: 1vh 0; }
+  .tree-box { height: 100%; width: auto; aspect-ratio: 1000 / 1100; max-width: 100%; }
+  .bottom {
+    flex: none;
+    display: grid;
+    grid-template-columns: 2fr 1.3fr;
+    align-items: center;
+    gap: 16px;
+    width: min(100%, 1000px);
+    margin: 0 auto;
+  }
+  .stats :deep(.stat) { padding: clamp(8px, 1.4vh, 18px) 12px; gap: 4px; }
+  .stats :deep(.value) { font-size: clamp(20px, 3vh, 30px); }
+  .big { padding: clamp(12px, 1.8vh, 20px); }
+  .foot { margin-top: 8px; font-size: 13px; }
+  .guest { padding: 12px 14px; }
+}
 </style>

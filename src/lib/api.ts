@@ -115,11 +115,6 @@ export async function fetchInvite(code: string): Promise<Invite | null> {
   return s.exists() ? { ...s.val(), code } : null
 }
 
-export async function fetchDisplay(code: string): Promise<Display | null> {
-  const s = await get(ref(db, `displays/${code}`))
-  return s.exists() ? { ...s.val(), code } : null
-}
-
 export const isInviteUsable = (inv: Invite | null) =>
   !!inv && inv.active && (inv.expiresAt === 0 || Date.now() < inv.expiresAt)
 
@@ -162,9 +157,9 @@ export async function claimMember(p: { uid: string; nickname: string; pin: strin
   return mid
 }
 
-export async function registerDisplayViewer(uid: string, code: string) {
-  await set(ref(db, `viewers/${uid}`), { via: 'display', code, at: serverTimestamp() })
-}
+/** TV 링크가 켜져 있는지 실시간으로 (없는 코드면 false) */
+export const watchDisplay = (code: string, cb: (active: boolean) => void): Unsub =>
+  listen(`displays/${code}`, (s) => cb(s.child('active').val() === true), () => cb(false))
 
 /* ───────── 선물 ───────── */
 

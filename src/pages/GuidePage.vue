@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { dateTime, dday, won } from '../lib/format'
-import { canView, session } from '../lib/session'
+import { session } from '../lib/session'
 import { RANKS } from '../lib/types'
 
 const s = computed(() => session.settings)
@@ -64,7 +64,7 @@ const s = computed(() => session.settings)
 
     <div class="center">
       <RouterLink v-if="session.memberId" to="/register" class="btn btn-primary">🎁 나의 소원 걸기</RouterLink>
-      <RouterLink v-else-if="!canView" to="/join" class="btn btn-ghost">다른 기기에서 이미 참여했어요</RouterLink>
+      <RouterLink v-else-if="!session.isAdmin" to="/join" class="btn btn-ghost">다른 기기에서 이미 참여했어요</RouterLink>
     </div>
   </main>
 </template>

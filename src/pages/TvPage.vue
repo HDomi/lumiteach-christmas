@@ -5,12 +5,12 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import DrawOverlay from '../components/DrawOverlay.vue'
 import WishTree from '../components/WishTree.vue'
-import { fetchDisplay, registerDisplayViewer, subscribeDraw, type DrawState } from '../lib/api'
+import { subscribeDraw, watchDisplay, type DrawState } from '../lib/api'
 import { dday, won } from '../lib/format'
 import { useGiftStore } from '../lib/giftStore'
 import { inviteLink } from '../lib/links'
 import { setAutoParallax } from '../lib/parallax'
-import { canView, session, whenProfileReady } from '../lib/session'
+import { session, whenProfileReady } from '../lib/session'
 
 const route = useRoute()
 const code = computed(() => String(route.params.code ?? ''))
@@ -18,41 +18,20 @@ const status = ref<'checking' | 'ok' | 'invalid'>('checking')
 const { gifts } = useGiftStore()
 const s = computed(() => session.settings)
 
-/* 접속 확인: TV 코드가 켜져 있으면 이 기기를 '보기 전용'으로 등록 */
-let checking = false
-async function ensureAccess() {
-  if (checking) return
-  checking = true
-  try {
-    await whenProfileReady()
-    if (canView.value) {
-      status.value = 'ok'
-      return
-    }
-    const d = await fetchDisplay(code.value).catch(() => null)
-    if (!d?.active || !session.uid) {
-      status.value = 'invalid'
-      return
-    }
-    await registerDisplayViewer(session.uid, code.value)
-    status.value = 'ok'
-  } catch {
-    status.value = canView.value ? 'ok' : 'invalid'
-  } finally {
-    checking = false
-  }
-}
-onMounted(() => {
+/* TV 링크가 켜져 있는 동안만 TV 화면을 보여 준다 (어드민은 항상) */
+const displayActive = ref<boolean | null>(null)
+let unsubDisplay: (() => void) | null = null
+onMounted(async () => {
   setAutoParallax(true)
-  ensureAccess()
+  await whenProfileReady()
+  unsubDisplay = watchDisplay(code.value, (active) => (displayActive.value = active))
 })
-// 로그인 상태가 바뀌거나(같은 브라우저의 다른 탭 등) 어드민이 링크를 껐다 켜면 다시 확인
 watch(
-  () => [session.profileReady, canView.value, session.uid] as const,
-  ([ready, can]) => {
+  () => [displayActive.value, session.isAdmin, session.profileReady] as const,
+  ([active, admin, ready]) => {
     if (!ready) return
-    if (can) status.value = 'ok'
-    else ensureAccess()
+    if (admin || active) status.value = 'ok'
+    else if (active === false) status.value = 'invalid'
   },
 )
 
@@ -135,6 +114,7 @@ onBeforeUnmount(() => {
   window.clearTimeout(bannerTimer)
   window.clearTimeout(idleTimer)
   unsubDraw?.()
+  unsubDisplay?.()
   wake?.release().catch(() => {})
   document.removeEventListener('visibilitychange', onVis)
   window.removeEventListener('pointermove', onMove)

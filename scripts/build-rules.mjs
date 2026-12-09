@@ -9,11 +9,9 @@ import { writeFileSync } from 'node:fs'
 const PW = "root.child('config').child('adminPassword')"
 const ADMIN = `(auth != null && ${PW}.isString() && ${PW}.val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === ${PW}.val())`
 const MY_MID = "root.child('uidMember').child(auth.uid).val()"
-const VIA = "root.child('viewers').child(auth.uid).child('via').val()"
-const VIEWER =
-  `(auth != null && (${VIA} === 'invite' || ${VIA} === 'claim' || ` +
-  `(${VIA} === 'display' && root.child('displays').child(root.child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true)))`
-const CAN_VIEW = `(${ADMIN} || ${VIEWER})`
+// 선물 · 이미지 · 추첨 결과는 사이트에 들어온 누구나(익명 로그인) 본다.
+// 쓰기는 초대 링크로 참여한 사람만, 실명 · PIN · 등록자 연결은 어드민만.
+const CAN_VIEW = 'auth != null'
 const S = (p) => `root.child('settings').child('${p}')`
 const NEW_ROOT = 'newData.parent().parent()'
 
