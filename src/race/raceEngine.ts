@@ -223,8 +223,9 @@ export class RaceEngine {
     // 회전판들 (몸체가 필요해 따로)
     this.addSpinner(12, 19.2, 3.4, 3, 'flake', 1.6)
     ;[5.3, 8.65, 12, 15.35, 18.7].forEach((x, i) => this.addSpinner(x, 80, 1.3, 1, 'cane', i % 2 ? -2.4 : 2.4))
-    // 출구 바로 앞 큰 십자 막대: 축은 가운데 그대로, 끝이 양쪽 벽에 살짝 걸친다 (빠져나갈 틈 없이 막았다 열었다)
-    this.addSpinner(12, 117.2, 2.85, 2, 'cane', 1.15)
+    // 출구 바로 앞 큰 십자 막대: 축은 가운데 그대로, 끝이 양쪽 벽에 살짝 걸친다 (빠져나갈 틈 없이 막았다 열었다).
+    // 화면에서 왼쪽(반시계)으로 돈다 (y 가 아래로 커지는 좌표라 음수 = 반시계)
+    this.addSpinner(12, 117.2, 2.85, 2, 'cane', -2.3)
 
     this.world.on('begin-contact', (c) => {
       const a = c.getFixtureA().getUserData()
