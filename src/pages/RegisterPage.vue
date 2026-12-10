@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import OrnamentPicker from '../components/OrnamentPicker.vue'
 import { createGift, subscribeMySlots } from '../lib/api'
@@ -63,9 +63,7 @@ function onPrice(e: Event) {
   form.price = formatPriceInput((e.target as HTMLInputElement).value)
 }
 
-async function onFile(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
-  if (!file) return
+async function setImage(file: File) {
   imgBusy.value = true
   try {
     form.imageData = await resizeToDataUrl(file)
@@ -75,6 +73,43 @@ async function onFile(e: Event) {
     imgBusy.value = false
   }
 }
+
+function onFile(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (file) setImage(file)
+}
+
+/* 클립보드: 버튼으로 읽거나, '사진 올리기'가 열려 있을 때 ⌘/Ctrl+V 로 붙여 넣는다 */
+async function pasteFromClipboard() {
+  if (!navigator.clipboard?.read) {
+    toast('이 브라우저에서는 버튼으로 붙여 넣을 수 없어요. ⌘/Ctrl+V 로 붙여 넣어 주세요.', 'error', 4000)
+    return
+  }
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (!type) continue
+      const blob = await item.getType(type)
+      return setImage(new File([blob], 'clipboard', { type }))
+    }
+    toast('클립보드에 이미지가 없어요. 이미지를 복사한 뒤 다시 눌러 주세요.', 'error', 4000)
+  } catch {
+    toast('클립보드를 읽지 못했어요. 권한을 허용하거나 ⌘/Ctrl+V 로 붙여 넣어 주세요.', 'error', 4000)
+  }
+}
+
+function onPaste(e: ClipboardEvent) {
+  if (form.imageMode !== 'upload') return
+  // 글자 입력 칸에 글자를 붙여 넣는 건 그대로 둔다
+  const t = e.target as HTMLElement | null
+  if (t?.closest('input, textarea, [contenteditable]')) return
+  const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+  if (!file) return
+  e.preventDefault()
+  setImage(file)
+}
+onMounted(() => document.addEventListener('paste', onPaste))
+onBeforeUnmount(() => document.removeEventListener('paste', onPaste))
 
 async function submit() {
   ;['name', 'price', 'url', 'imageUrl', 'message'].forEach((k) => (touched[k] = true))
@@ -161,12 +196,17 @@ async function submit() {
           <button type="button" :class="['chip', { on: form.imageMode === 'url' }]" @click="form.imageMode = 'url'">이미지 주소</button>
         </div>
         <div v-if="form.imageMode === 'upload'" class="upload">
-          <label class="drop">
-            <input type="file" accept="image/*" class="sr-only" @change="onFile" />
-            <img v-if="form.imageData" :src="form.imageData" alt="미리보기" />
-            <span v-else>{{ imgBusy ? '줄이는 중…' : '눌러서 사진 고르기' }}</span>
-          </label>
-          <span class="hint">자동으로 작게 줄여서 올려요.</span>
+          <div class="upload-row">
+            <label class="drop">
+              <input type="file" accept="image/*" class="sr-only" @change="onFile" />
+              <img v-if="form.imageData" :src="form.imageData" alt="미리보기" />
+              <span v-else>{{ imgBusy ? '줄이는 중…' : '눌러서 사진 고르기' }}</span>
+            </label>
+            <div class="upload-side">
+              <button type="button" class="btn btn-ghost btn-sm" :disabled="imgBusy" @click="pasteFromClipboard">클립보드에서 붙여넣기</button>
+            </div>
+          </div>
+          <span class="hint">복사한 이미지는 ⌘/Ctrl+V 로 바로 붙여 넣어도 돼요. 자동으로 작게 줄여서 올려요.</span>
         </div>
         <div v-else-if="form.imageMode === 'url'">
           <input v-model="form.imageUrl" class="input" type="url" placeholder="https://...jpg" @blur="touched.imageUrl = true" />
@@ -207,6 +247,8 @@ async function submit() {
 .err { color: #ff9c8f; font-size: 12.5px; }
 .right { text-align: right; }
 .upload { display: flex; flex-direction: column; gap: 6px; }
+.upload-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.upload-side { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .drop {
   display: grid;
   place-items: center;
