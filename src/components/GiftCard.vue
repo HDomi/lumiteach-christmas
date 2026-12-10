@@ -47,7 +47,6 @@ onMounted(() => {
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--line);
-  backdrop-filter: blur(6px);
   display: flex;
   flex-direction: column;
 }

@@ -126,8 +126,7 @@ watch(
 .guest {
   padding: 16px;
   border-radius: var(--radius);
-  background: rgba(16, 27, 52, 0.78);
-  backdrop-filter: blur(6px);
+  background: rgba(16, 27, 52, 0.86);
 }
 .guest p { margin: 0 0 6px; line-height: 1.5; }
 .small-link { color: var(--gold); font-size: 14px; }

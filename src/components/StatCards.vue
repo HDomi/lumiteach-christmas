@@ -29,8 +29,7 @@ const d = computed(() => (props.open ? dday(props.deadline) : '마감'))
   gap: 8px;
   padding: 18px 12px;
   border-radius: var(--radius);
-  background: rgba(16, 27, 52, 0.78);
-  backdrop-filter: blur(6px);
+  background: rgba(16, 27, 52, 0.86);
 }
 .label { color: var(--text-dim); font-size: 15px; }
 .value { font-size: 26px; color: var(--cream); }

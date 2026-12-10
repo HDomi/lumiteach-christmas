@@ -290,7 +290,8 @@ function buildChurch(scene: THREE.Scene, x: number, z: number) {
 
 /** 굴뚝 연기 (천천히 피어오르다 흩어진다) */
 function buildSmoke(scene: THREE.Scene, origins: THREE.Vector3[], uniforms: { uTime: { value: number }; uPixelRatio: { value: number } }, r: Rand) {
-  const per = 26
+  // 큰 반투명 점이라 겹쳐 그리는 양이 많다: 굴뚝당 개수와 최대 크기를 줄인다
+  const per = 14
   const pos: number[] = []
   const phase: number[] = []
   for (const o of origins)
@@ -320,8 +321,8 @@ function buildSmoke(scene: THREE.Scene, origins: THREE.Vector3[], uniforms: { uT
         p.z += cos(t * 0.9 + aPhase) * 0.2;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (45.0 + k * 170.0) * uPixelRatio * (10.0 / -mv.z);
-        vA = smoothstep(0.0, 0.15, k) * (1.0 - k) * 0.11;
+        gl_PointSize = min((45.0 + k * 150.0) * uPixelRatio * (10.0 / -mv.z), 220.0 * uPixelRatio);
+        vA = smoothstep(0.0, 0.15, k) * (1.0 - k) * 0.15;
       }
     `,
     fragmentShader: /* glsl */ `

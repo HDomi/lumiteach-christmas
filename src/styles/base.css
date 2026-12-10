@@ -3,7 +3,7 @@
   --bg-900: #050b18;
   --bg-800: #0b1530;
   --bg-700: #15223f;
-  --card: rgba(18, 30, 56, 0.74);
+  --card: rgba(18, 30, 56, 0.84);
   --line: rgba(210, 222, 255, 0.15);
   --tree-light: #427f53;
   --tree-dark: #33684a;
@@ -51,7 +51,6 @@ button, input, textarea, select { font: inherit; color: inherit; }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 20px;
-  backdrop-filter: blur(6px);
 }
 
 .btn {

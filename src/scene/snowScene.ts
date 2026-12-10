@@ -63,6 +63,80 @@ const STAR_FRAG = /* glsl */ `
   }
 `
 
+/** 같은 속성을 가진 인덱스 없는 지오메트리들을 하나로 이어 붙인다 (addons 없이) */
+function mergeGeometries(list: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
+  if (!list.length) return null
+  const names = Object.keys(list[0].attributes)
+  if (list.some((g) => Object.keys(g.attributes).length !== names.length || names.some((n) => !g.attributes[n]))) return null
+  const out = new THREE.BufferGeometry()
+  for (const n of names) {
+    const size = list[0].attributes[n].itemSize
+    const total = list.reduce((sum, g) => sum + g.attributes[n].count * size, 0)
+    const arr = new Float32Array(total)
+    let off = 0
+    for (const g of list) {
+      const a = g.attributes[n].array as Float32Array
+      arr.set(a.subarray(0, g.attributes[n].count * size), off)
+      off += g.attributes[n].count * size
+    }
+    out.setAttribute(n, new THREE.BufferAttribute(arr, size))
+  }
+  out.computeBoundingSphere()
+  return out
+}
+
+/**
+ * 움직이지 않는 메시(집 · 지붕 · 가로등 · 교회 …)를 재질별로 하나의 지오메트리로 합친다.
+ * 수백 번이던 그리기 호출이 재질 수(수십 번)로 줄어든다. 장면의 직계 자식 Mesh 만 대상으로 하고,
+ * 인스턴스 · 점 · 스프라이트 · 그룹(에펠탑)은 그대로 둔다.
+ */
+function bakeStatic(scene: THREE.Scene) {
+  scene.updateMatrixWorld(true)
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  const baked: THREE.Mesh[] = []
+  const push = (mat: THREE.Material, g: THREE.BufferGeometry) => {
+    const keepUv = !!(mat as THREE.MeshBasicMaterial).map
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'uv' && keepUv)) g.deleteAttribute(k)
+    g.clearGroups()
+    const list = buckets.get(mat)
+    if (list) list.push(g)
+    else buckets.set(mat, [g])
+  }
+  for (const o of scene.children) {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh) continue
+    const g = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld)
+    if (Array.isArray(m.material)) {
+      const mats = m.material
+      const groups = g.groups.length ? g.groups : [{ start: 0, count: g.attributes.position.count, materialIndex: 0 }]
+      for (const grp of groups) {
+        const mat = mats[grp.materialIndex ?? 0]
+        if (!mat) continue
+        const sub = new THREE.BufferGeometry()
+        for (const [k, a] of Object.entries(g.attributes)) {
+          const attr = a as THREE.BufferAttribute
+          const end = Math.min(grp.start + grp.count, attr.count)
+          sub.setAttribute(k, new THREE.BufferAttribute((attr.array as Float32Array).slice(grp.start * attr.itemSize, end * attr.itemSize), attr.itemSize))
+        }
+        push(mat, sub)
+      }
+      g.dispose()
+    } else push(m.material, g)
+    baked.push(m)
+  }
+  for (const m of baked) scene.remove(m)
+  for (const [mat, list] of buckets) {
+    const merged = mergeGeometries(list)
+    // 속성이 안 맞아 못 합치면 하나씩 그대로 그린다 (사라지지 않게)
+    for (const g of merged ? [merged] : list) {
+      const mesh = new THREE.Mesh(g, mat)
+      mesh.matrixAutoUpdate = false
+      scene.add(mesh)
+    }
+    if (merged) list.forEach((g) => g.dispose())
+  }
+}
+
 /** 결정적 의사난수 (매번 같은 배경이 나오도록) */
 function rng(seed: number) {
   let s = seed >>> 0
@@ -147,18 +221,34 @@ export class SnowScene {
   private current = new THREE.Vector2()
   private ro: ResizeObserver
   private timeScale: number
+  /** 프레임 상한 (back 60, front 30). 120Hz 화면에서 두 배로 그리지 않게 */
+  private frameMs: number
+  /** 렌더 해상도 상한 (픽셀 수). 4K TV · 레티나에서 화면 전체를 원본 해상도로 그리지 않는다 */
+  private maxPixels: number
+  /** 느리면 해상도를 단계적으로 낮춘다 (한 방향만: 낮췄다 올렸다 반복하며 출렁이지 않게) */
+  private quality = 1
+  private slowFrames = 0
+  private sampledFrames = 0
+  private lastRender = 0
 
   constructor(
     private canvas: HTMLCanvasElement,
     private opts: SnowSceneOptions,
   ) {
+    const front = opts.layer === 'front'
+    this.frameMs = 1000 / (front || opts.lowPower ? 30 : 60)
+    // 앞 눈송이는 크고 흐릿해서 낮은 해상도로 충분하다
+    this.maxPixels = front ? 600_000 : opts.lowPower ? 1_000_000 : 2_100_000
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      alpha: opts.layer === 'front',
-      antialias: !opts.lowPower,
-      powerPreference: opts.lowPower ? 'low-power' : 'default',
+      alpha: front,
+      // 픽셀 상한 때문에 실제 렌더 배율이 낮아지면 계단이 보이므로, 배율이 1.5 미만이면 MSAA 를 켠다
+      antialias: !front && !opts.lowPower && this.pixelRatioFor(canvas.clientWidth || 1, canvas.clientHeight || 1) < 1.5,
+      powerPreference: opts.lowPower ? 'low-power' : 'high-performance',
+      stencil: false,
+      depth: !front,
     })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.lowPower ? 1.25 : 1.75))
+    this.renderer.setPixelRatio(this.pixelRatioFor(canvas.clientWidth || 1, canvas.clientHeight || 1))
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     if (opts.layer === 'front') this.renderer.setClearColor(0x000000, 0)
     if (opts.layer === 'back') {
@@ -170,8 +260,10 @@ export class SnowScene {
     this.camera.position.copy(this.camBase)
     this.timeScale = opts.reducedMotion ? 0.25 : 1
 
-    if (opts.layer === 'back') this.buildBack()
-    else this.buildFront()
+    if (opts.layer === 'back') {
+      this.buildBack()
+      bakeStatic(this.scene)
+    } else this.buildFront()
 
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(canvas)
@@ -188,12 +280,18 @@ export class SnowScene {
     if (this.running || this.paused) return
     this.running = true
     this.last = performance.now()
+    this.lastRender = 0
     const loop = (t: number) => {
       if (!this.running) return
+      this.raf = requestAnimationFrame(loop)
+      // 프레임 상한: 아직 차례가 아니면 건너뛴다 (2ms 여유)
+      if (t - this.lastRender < this.frameMs - 2) return
+      const gap = this.lastRender ? t - this.lastRender : this.frameMs
+      this.lastRender = t
       const dt = Math.min((t - this.last) / 1000, 0.05)
       this.last = t
       this.tick(dt)
-      this.raf = requestAnimationFrame(loop)
+      this.adapt(gap)
     }
     this.raf = requestAnimationFrame(loop)
   }
@@ -236,9 +334,31 @@ export class SnowScene {
     else this.start()
   }
 
+  /** 기기 배율 · 픽셀 수 상한 · 품질 단계를 함께 고려한 렌더 배율 */
+  private pixelRatioFor(w: number, h: number) {
+    const dpr = Math.min(window.devicePixelRatio || 1, this.opts.lowPower ? 1.25 : 1.75)
+    const cap = Math.sqrt(this.maxPixels / Math.max(1, w * h))
+    return Math.max(0.35, Math.min(dpr, cap) * this.quality)
+  }
+
+  /** 2초 정도 프레임 간격을 보고, 목표보다 많이 느리면 해상도를 15% 낮춘다 (최저 55%) */
+  private adapt(gap: number) {
+    if (this.quality <= 0.55) return
+    this.sampledFrames++
+    if (gap > this.frameMs * 1.35) this.slowFrames++
+    if (this.sampledFrames < 90) return
+    const slow = this.slowFrames / this.sampledFrames > 0.3
+    this.sampledFrames = 0
+    this.slowFrames = 0
+    if (!slow) return
+    this.quality = Math.max(0.55, this.quality * 0.85)
+    this.resize()
+  }
+
   private resize() {
     const w = this.canvas.clientWidth || 1
     const h = this.canvas.clientHeight || 1
+    this.renderer.setPixelRatio(this.pixelRatioFor(w, h))
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     // 세로 화면에서는 시야를 넓혀 언덕 · 별이 잘리지 않게
