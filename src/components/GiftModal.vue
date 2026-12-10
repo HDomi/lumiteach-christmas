@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { won } from '../lib/format'
 import { giftImage } from '../lib/image'
+import { useModalEsc } from '../lib/modal'
 import type { Gift } from '../lib/types'
 import GiftImage from './GiftImage.vue'
 
@@ -16,12 +17,8 @@ async function loadImage() {
 }
 watch(() => props.gift.id, loadImage, { immediate: true })
 
-const onKey = (e: KeyboardEvent) => e.key === 'Escape' && emit('close')
-onMounted(() => {
-  document.addEventListener('keydown', onKey)
-  closeBtn.value?.focus()
-})
-onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
+useModalEsc(() => emit('close'))
+onMounted(() => closeBtn.value?.focus())
 </script>
 
 <template>

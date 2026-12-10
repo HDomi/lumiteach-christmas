@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import BaseModal from '../components/BaseModal.vue'
+import GiftListModal from '../components/GiftListModal.vue'
+import GuideContent from '../components/GuideContent.vue'
 import { claimMember, fetchInvite, isInviteUsable, isNicknameTaken, joinWithInvite } from '../lib/api'
 import { NICKNAME_FORBIDDEN } from '../lib/format'
+import { useGiftStore } from '../lib/giftStore'
 import { session, whenProfileReady } from '../lib/session'
 import { toast } from '../lib/toast'
 import type { Invite } from '../lib/types'
@@ -15,6 +19,19 @@ const invite = ref<Invite | null>(null)
 const inviteState = ref<'none' | 'loading' | 'ok' | 'invalid'>('none')
 const tab = ref<'join' | 'claim'>('join')
 const busy = ref(false)
+
+/* 헤더가 없는 참여 화면에서 행사 안내 · 선물 목록을 모달로 본다 */
+const { gifts, giftsReady } = useGiftStore()
+const sheet = ref<'guide' | 'gifts' | null>(null)
+
+/* '다른 기기에서 이어하기' (?) 툴팁: 마우스는 올리면, 터치는 눌러서 열고 바깥을 누르면 닫는다 */
+const helpOpen = ref(false)
+const helpEl = ref<HTMLElement>()
+const onOutside = (e: PointerEvent) => {
+  if (helpOpen.value && !helpEl.value?.contains(e.target as Node)) helpOpen.value = false
+}
+onMounted(() => document.addEventListener('pointerdown', onOutside))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutside))
 
 watch(
   code,
@@ -108,6 +125,16 @@ const digitsOnly = (v: string) => v.replace(/\D/g, '').slice(0, 4)
 <template>
   <main class="page narrow">
     <h1 class="page-title">루미의 소원 트리 참여하기</h1>
+    <p v-if="!session.memberId" class="page-desc">
+      트리에 걸릴 <strong>닉네임</strong>을 정해 주세요. 실명은 관리자만 볼 수 있어요.
+    </p>
+
+    <div class="quick">
+      <button type="button" class="btn btn-ghost btn-sm" @click="sheet = 'guide'">행사 안내</button>
+      <button type="button" class="btn btn-ghost btn-sm" @click="sheet = 'gifts'">
+        지금 걸린 선물<span v-if="giftsReady" class="count">{{ gifts.length }}</span>
+      </button>
+    </div>
 
     <div v-if="session.memberId" class="card center">
       <p>
@@ -117,13 +144,28 @@ const digitsOnly = (v: string) => v.replace(/\D/g, '').slice(0, 4)
     </div>
 
     <template v-else>
-      <p class="page-desc">
-        트리에 걸릴 <strong>닉네임</strong>을 정해 주세요. 실명은 관리자만 볼 수 있어요.
-      </p>
-
       <div class="tabs" role="tablist">
-        <button role="tab" :aria-selected="tab === 'join'" :class="{ on: tab === 'join' }" @click="tab = 'join'">처음 참여</button>
-        <button role="tab" :aria-selected="tab === 'claim'" :class="{ on: tab === 'claim' }" @click="tab = 'claim'">다른 기기에서 이어하기</button>
+        <button role="tab" class="tab" :aria-selected="tab === 'join'" :class="{ on: tab === 'join' }" @click="tab = 'join'">처음 참여</button>
+        <div class="tab-cell">
+          <button role="tab" class="tab tab-help" :aria-selected="tab === 'claim'" :class="{ on: tab === 'claim' }" @click="tab = 'claim'">
+            다른 기기에서 이어하기
+          </button>
+          <span ref="helpEl" class="help" :class="{ open: helpOpen }">
+            <button
+              type="button"
+              class="help-btn"
+              aria-label="다른 기기에서 이어하기 설명"
+              aria-describedby="claim-tip"
+              :aria-expanded="helpOpen"
+              @click="helpOpen = !helpOpen"
+            >
+              ?
+            </button>
+            <span id="claim-tip" role="tooltip" class="tip">
+              이미 다른 기기(PC · 휴대폰)에서 참여했다면, 그때 정한 <strong>닉네임 + PIN 4자리</strong>로 이 기기에서도 같은 참여 정보를 이어서 쓸 수 있어요.
+            </span>
+          </span>
+        </div>
       </div>
 
       <section v-if="tab === 'join'" class="card">
@@ -203,14 +245,88 @@ const digitsOnly = (v: string) => v.replace(/\D/g, '').slice(0, 4)
         </form>
       </section>
     </template>
+
+    <BaseModal v-if="sheet === 'guide'" title="행사 안내" @close="sheet = null">
+      <GuideContent />
+    </BaseModal>
+    <GiftListModal v-else-if="sheet === 'gifts'" @close="sheet = null" />
   </main>
 </template>
 
 <style scoped>
 .narrow { width: min(100%, 480px); }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; padding: 5px; border-radius: 14px; background: rgba(6, 12, 28, 0.55); }
-.tabs button { border: 0; background: none; padding: 10px; border-radius: 10px; cursor: pointer; color: var(--text-dim); font-weight: 600; }
-.tabs button.on { background: var(--bg-700); color: var(--cream); }
+.quick { display: flex; gap: 8px; margin: -8px 0 18px; }
+.quick .btn { flex: 1; background: rgba(6, 12, 28, 0.45); }
+.quick .btn:hover { background: rgba(6, 12, 28, 0.65); }
+.count { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--red); color: #ffffff; font-size: 12px; line-height: 18px; }
+.tabs { position: relative; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; padding: 5px; border-radius: 14px; background: rgba(6, 12, 28, 0.55); }
+.tab { width: 100%; height: 100%; border: 0; background: none; padding: 10px; border-radius: 10px; cursor: pointer; color: var(--text-dim); font-weight: 600; word-break: keep-all; line-height: 1.35; }
+.tab.on { background: var(--bg-700); color: var(--cream); }
+.tab-cell { position: relative; }
+.tab-help { padding-right: 36px; }
+@media (max-width: 420px) {
+  .tab { font-size: 15px; }
+  .tab-help { padding-left: 8px; padding-right: 32px; }
+  .help { right: 8px; }
+}
+.help { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: flex; }
+.help-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: none;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+  transition: color 0.15s, background 0.15s;
+}
+.help.open .help-btn { color: var(--gold); background: rgba(233, 207, 134, 0.14); }
+.tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -8px;
+  width: 248px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #22304f;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text);
+  text-align: left;
+  word-break: keep-all;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+  pointer-events: none;
+}
+.tip::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 14px;
+  width: 10px;
+  height: 10px;
+  background: #22304f;
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+.tip strong { color: var(--gold); }
+.help.open .tip,
+.help-btn:focus-visible + .tip { opacity: 1; visibility: visible; transform: none; }
+/* 마우스가 있는 기기에서만 올리면 열린다 (터치는 누를 때만) */
+@media (hover: hover) {
+  .help:hover .help-btn { color: var(--gold); background: rgba(233, 207, 134, 0.14); }
+  .help:hover .tip { opacity: 1; visibility: visible; transform: none; }
+}
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .hint-box { font-size: 13px; color: var(--text-dim); background: rgba(255, 255, 255, 0.04); padding: 10px 12px; border-radius: 10px; margin: 0 0 16px; line-height: 1.5; }
 .warn { color: #ffcf9a; line-height: 1.6; }

@@ -8,7 +8,8 @@ import { startParallax } from './lib/parallax'
 import { startSession } from './lib/session'
 
 const route = useRoute()
-const bare = computed(() => !!route.meta.bare)
+/** 헤더 숨김: TV 화면, 그리고 초대 링크(/join/:code)로 들어온 참여 화면 */
+const bare = computed(() => !!route.meta.bare || (route.name === 'join' && !!route.params.code))
 const treePage = computed(() => route.name === 'main' || route.name === 'tv')
 /** 관리자 화면에서는 배경을 한 장으로 멈춰 표 작업 중 GPU 를 쓰지 않게 한다 */
 const sceneStill = computed(() => route.name === 'admin')
