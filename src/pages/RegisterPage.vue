@@ -135,7 +135,7 @@ async function submit() {
         imageData: form.imageMode === 'upload' && form.imageData ? form.imageData : undefined,
       },
     })
-    toast('🎄 트리에 소원이 걸렸어요!', 'gift')
+    toast('트리에 소원이 걸렸어요!', 'gift')
     router.push({ name: 'main', query: { focus: id } })
   } catch (e) {
     const m = (e as Error).message
@@ -155,7 +155,7 @@ async function submit() {
 <template>
   <main class="page">
     <RouterLink to="/" class="back">← 트리로</RouterLink>
-    <h1 class="page-title">🎁 나의 소원 걸기</h1>
+    <h1 class="page-title">나의 소원 걸기</h1>
     <p class="page-desc">
       받고 싶은 선물을 트리에 걸어 주세요.
       <template v-if="s.priceCap > 0"> 가격 상한 <strong>{{ won(s.priceCap) }}</strong>.</template>

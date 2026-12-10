@@ -98,7 +98,7 @@ watch(gifts, (list) => {
   if (known && list.length) {
     const fresh = list.find((g) => !known!.has(g.id))
     if (fresh && !stage.value) {
-      banner.value = `🎁 ${fresh.anonymous ? '누군가' : `${fresh.displayName}님`}이 '${fresh.name}' 소원을 걸었어요!`
+      banner.value = `${fresh.anonymous ? '누군가' : `${fresh.displayName}님`}이 '${fresh.name}' 소원을 걸었어요!`
       highlight.value = fresh.id
       window.clearTimeout(bannerTimer)
       bannerTimer = window.setTimeout(() => (banner.value = null), 6000)
@@ -315,8 +315,8 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
         <div v-if="banner" class="banner">{{ banner }}</div>
       </Transition>
 
-      <button class="fs" type="button" @click="fullscreen">⛶ 전체화면</button>
-      <button v-if="!intro" class="replay" type="button" title="인트로 다시 재생" @click="replayIntro">↻ 인트로</button>
+      <button class="fs" type="button" @click="fullscreen">전체화면</button>
+      <button v-if="!intro" class="replay" type="button" title="인트로 다시 재생" @click="replayIntro">인트로 다시</button>
     </template>
   </main>
 </template>

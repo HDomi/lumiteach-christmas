@@ -11,7 +11,7 @@ const s = computed(() => session.settings)
 <template>
   <div class="guide">
     <section class="card block">
-      <h2>📅 일정</h2>
+      <h2>일정</h2>
       <dl class="kv">
         <dt>행사 일시</dt>
         <dd>{{ dateTime(s.eventDate) }}</dd>
@@ -24,12 +24,12 @@ const s = computed(() => session.settings)
     </section>
 
     <section class="card block">
-      <h2>🍽️ 연말 대만찬</h2>
+      <h2>연말 대만찬</h2>
       <p>다양한 맛있는 음식을 한자리에 모아 구성원들과 함께 즐기는 연말 회식이에요.</p>
     </section>
 
     <section class="card block">
-      <h2>🎁 크리스마스 선물 뽑기</h2>
+      <h2>크리스마스 선물 뽑기</h2>
       <ol class="steps">
         <li><strong>참여하기</strong> — 공유받은 초대 링크로 들어와 닉네임을 정해요.</li>
         <li><strong>소원 걸기</strong> — 받고 싶은 선물을 등록하면 트리에 오너먼트로 걸려요.</li>
@@ -45,7 +45,7 @@ const s = computed(() => session.settings)
     </section>
 
     <section class="card block">
-      <h2>💰 직급별 모금액</h2>
+      <h2>직급별 모금액</h2>
       <table class="tbl">
         <thead>
           <tr><th>구분</th><th>1인당 모금액</th></tr>

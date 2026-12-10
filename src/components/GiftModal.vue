@@ -32,7 +32,7 @@ onMounted(() => closeBtn.value?.focus())
           <h2 class="name">{{ gift.name }}</h2>
           <p class="price">{{ won(gift.price) }}</p>
           <p v-if="gift.message" class="msg">“{{ gift.message }}”</p>
-          <p v-if="gift.purchased" class="badge">🎁 구매 확정된 선물</p>
+          <p v-if="gift.purchased" class="badge">구매 확정된 선물</p>
           <a class="btn btn-primary btn-block" :href="gift.url" target="_blank" rel="noopener noreferrer">
             상품 구매 페이지 보기 ↗
           </a>

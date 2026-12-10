@@ -14,7 +14,7 @@ import { EVENT_TITLE } from '../lib/types'
     <GuideContent />
 
     <div class="center cta">
-      <RouterLink v-if="session.memberId" to="/register" class="btn btn-primary">🎁 나의 소원 걸기</RouterLink>
+      <RouterLink v-if="session.memberId" to="/register" class="btn btn-primary">나의 소원 걸기</RouterLink>
       <RouterLink v-else-if="!session.isAdmin" to="/join" class="btn btn-ghost">다른 기기에서 이미 참여했어요</RouterLink>
     </div>
   </main>

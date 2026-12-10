@@ -58,7 +58,7 @@ const current = computed(() => TABS.find((t) => t.key === tab.value)!.comp)
 
     <template v-else-if="!session.isAdmin">
       <div class="login card">
-        <h1 class="page-title">🔐 관리자</h1>
+        <h1 class="page-title">관리자</h1>
         <form @submit.prevent="login">
           <p class="muted small">공유받은 관리자 비밀번호를 입력해 주세요.</p>
           <input v-model="password" class="input" type="password" autocomplete="current-password" placeholder="비밀번호" autofocus />

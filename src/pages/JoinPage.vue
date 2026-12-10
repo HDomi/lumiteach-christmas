@@ -239,7 +239,7 @@ const digitsOnly = (v: string) => v.replace(/\D/g, '').slice(0, 4)
             <OrnamentPicker v-model="form.ornament" />
             <span class="hint">나를 나타내는 오너먼트예요. 소원을 걸면 이 모양으로 트리에 달려요.</span>
           </div>
-          <p class="hint-box">📱 PC에서 참여하고 휴대폰으로 다시 들어올 때 닉네임 + PIN 으로 이어갈 수 있어요.</p>
+          <p class="hint-box">PC에서 참여하고 휴대폰으로 다시 들어올 때 닉네임 + PIN 으로 이어갈 수 있어요.</p>
           <button class="btn btn-primary btn-block" :disabled="busy">{{ busy ? '참여하는 중…' : '참여하고 트리 보러 가기' }}</button>
         </form>
       </section>

@@ -115,7 +115,7 @@ async function wipe() {
   </form>
 
   <section class="card danger-zone">
-    <h3 class="section-title danger">⚠️ 전체 데이터 삭제</h3>
+    <h3 class="section-title danger">전체 데이터 삭제</h3>
     <p class="hint">
       선물 · 이미지 · 참여자(실명 · PIN) · 초대/TV 링크 · 예산 · 추첨 결과를 DB 에서 모두 지워요. 되돌릴 수 없어요.<br />
       관리자 비밀번호와 위 설정은 남아요. 지우기 전에 필요하면 추첨 탭에서 엑셀로 받아 두세요.

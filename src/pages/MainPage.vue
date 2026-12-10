@@ -60,7 +60,7 @@ watch(
 
         <div class="cta">
           <template v-if="session.memberId">
-            <RouterLink v-if="!registrationClosed" to="/register" class="btn btn-primary btn-block big">🎁 나의 소원 걸기</RouterLink>
+            <RouterLink v-if="!registrationClosed" to="/register" class="btn btn-primary btn-block big">나의 소원 걸기</RouterLink>
             <button v-else class="btn btn-primary btn-block big" disabled>소원 등록이 마감되었어요</button>
           </template>
           <RouterLink v-else-if="session.isAdmin" to="/admin" class="btn btn-ghost btn-block big">관리자 화면으로</RouterLink>

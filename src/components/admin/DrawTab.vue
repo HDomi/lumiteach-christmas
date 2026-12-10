@@ -46,14 +46,14 @@ async function reset() {
     </div>
 
     <div class="card control">
-      <h3 class="section-title">🎄 진행</h3>
+      <h3 class="section-title">진행</h3>
       <p class="muted small">
         '추첨 시작'을 누르면 TV 링크를 연 화면에서 오너먼트가 하나씩 떨어져 나오며 선물 카드가 비싼 순으로 오른쪽에 세워지고,
         다 세워지면 트리 위에 '추첨 시작' 타이틀이 떠요.
       </p>
       <div class="row">
         <button class="btn btn-primary" :disabled="busy || !gifts.length" @click="start">
-          {{ stage ? '↻ 처음부터 다시 연출' : '🎄 추첨 시작' }}
+          {{ stage ? '처음부터 다시 연출' : '추첨 시작' }}
         </button>
         <button class="btn btn-ghost" :disabled="!stage" @click="reset">추첨 전으로 되돌리기</button>
       </div>
