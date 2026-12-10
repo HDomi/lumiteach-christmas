@@ -5,9 +5,6 @@ import { Box, Chain, Circle, Edge, World, type Body } from 'planck'
 export const COURSE_W = 24
 export const GOAL_Y = 130
 export const MARBLE_R = 0.32
-/** 굴뚝 워프 출구: 지름길(앞) · 되돌아가기(뒤) */
-const WARP_AHEAD_Y = 97.8
-const WARP_BACK_Y = 55.4
 
 export type Vec = [number, number]
 
@@ -21,18 +18,6 @@ export type Obstacle =
   | { k: 'kicker'; a: Vec; b: Vec; n: Vec; hitAt: number; kick: number }
   | { k: 'gift'; x: number; y: number; hw: number; hh: number; a: number; tone: number }
   | { k: 'spinner'; x: number; y: number; len: number; bars: number; style: 'cane' | 'flake'; body: Body }
-  /** 굴뚝: 위가 열린 통. y 는 몸통 가운데 */
-  | { k: 'chimney'; x: number; y: number; hw: number; hh: number }
-
-/** 화면에 띄울 사건 (워프 · 재출발 등). 그리는 쪽이 t 를 보고 떠오르는 글씨로 보여 준다 */
-export interface RaceEvent {
-  t: number
-  x: number
-  y: number
-  text: string
-  tone: 'gold' | 'blue' | 'white'
-}
-
 
 export interface RaceEntry {
   id: string
@@ -50,10 +35,6 @@ export interface Marble {
   /** 도착 순서 (1부터), 아직이면 0 */
   rank: number
   finishedAt: number
-  /** 굴뚝 워프 중이면 다시 나타날 시각 · 위치 */
-  warp: { at: number; x: number; y: number; ahead: boolean } | null
-  /** 연속으로 되돌아간 횟수 (2번이면 다음은 반드시 지름길) */
-  backs: number
   /** 끼임 감지 */
   stuckX: number
   stuckY: number
@@ -90,14 +71,6 @@ function wallX(pts: Vec[], y: number) {
 /** 높이 y 에서 코스 안쪽 범위 [왼쪽 벽, 오른쪽 벽] */
 export const corridor = (y: number): [number, number] => [wallX(LEFT_WALL, y), wallX(RIGHT_WALL, y)]
 
-/** 굴뚝 네 개 (가운데 x). 몸통 반폭 · 반높이 */
-const CHIMNEYS = [5.4, 9.8, 14.2, 18.6]
-const CHIMNEY_Y = 73.9
-const CHIMNEY_HW = 0.85
-const CHIMNEY_HH = 0.9
-/** 굴뚝 안쪽 감지 영역 표시 */
-const CHIMNEY_KEY = { chimney: true }
-
 /**
  * 코스 (위 → 아래). 공정: 팝 범퍼 · 슬링샷이 들어온 속도와 상관없이 같은 힘으로 튕겨 내
  * 앞서던 오너먼트도 언제든 뒤집힐 수 있다. 모든 오너먼트는 무게 · 탄성이 같다.
@@ -108,10 +81,9 @@ const CHIMNEY_KEY = { chimney: true }
  *  4. 트리 모양 팝 범퍼
  *  5. 범퍼 존: 큰 팝 범퍼 일곱 + 양쪽 벽 슬링샷 (위로 튕겨 올리기도 한다)
  *  6. 눈꽃 핀볼 (촘촘한 엇갈린 핀으로 순서를 섞는다)
- *  7. 굴뚝 워프: 빠지면 반반 확률로 지름길 또는 다시 위로
- *  8. 지팡이 사탕 회전 막대 다섯 개 (방향 번갈아)
- *  9. 선물상자 격자 + 사이사이 팝 범퍼
- * 10. 마지막 팝 범퍼 셋 + 출구 슬링샷 → 출구 깔때기 + 십자 회전 막대 → 도착
+ *  7. 팝 범퍼 두 줄 + 지팡이 사탕 회전 막대 다섯 개 (방향 번갈아)
+ *  8. 선물상자 격자 + 사이사이 팝 범퍼
+ *  9. 마지막 팝 범퍼 셋 + 출구 슬링샷 → 출구 깔때기 + 십자 회전 막대 → 도착
  */
 function buildCourse() {
   const obs: Obstacle[] = []
@@ -168,10 +140,11 @@ function buildCourse() {
     }
   }
 
-  // 7. 굴뚝 워프
-  for (const x of CHIMNEYS) obs.push({ k: 'chimney', x, y: CHIMNEY_Y, hw: CHIMNEY_HW, hh: CHIMNEY_HH })
+  // 7. 핀볼 아래 팝 범퍼 두 줄 (셋 → 엇갈린 넷)
+  ;[7.5, 12, 16.5].forEach((x, i) => obs.push({ k: 'bumper', x, y: 72, r: 0.55, hitAt: -1, tone: i, kick: 9 }))
+  ;[5.2, 9.7, 14.3, 18.8].forEach((x, i) => obs.push({ k: 'bumper', x, y: 75.5, r: 0.55, hitAt: -1, tone: (i + 2) % 3, kick: 9 }))
 
-  // 9. 선물상자 격자 사이사이 팝 범퍼 (홀수 줄은 범퍼 넷)
+  // 8. 선물상자 격자 사이사이 팝 범퍼 (홀수 줄은 범퍼 넷)
   for (let row = 0; row < 5; row++) {
     const y = 85 + row * 2.4
     if (row % 2) {
@@ -184,7 +157,7 @@ function buildCourse() {
     }
   }
 
-  // 10. 마지막 팝 범퍼 셋 + 출구 깔때기 입구 슬링샷
+  // 9. 마지막 팝 범퍼 셋 + 출구 깔때기 입구 슬링샷
   ;[6.5, 12, 17.5].forEach((x, i) => obs.push({ k: 'bumper', x, y: 101, r: 0.6, hitAt: -1, tone: i, kick: 10 }))
   obs.push(kicker([3, 101.6], [5.2, 104.6], 7))
   obs.push(kicker([21, 101.6], [18.8, 104.6], 7))
@@ -211,7 +184,7 @@ export function validateCourse(obstacles: Obstacle[]): string[] {
   const out: string[] = []
   for (const o of obstacles) {
     if (o.k === 'wall' || o.k === 'kicker') continue
-    const e = o.k === 'peg' || o.k === 'bumper' ? o.r : o.k === 'gift' || o.k === 'chimney' ? Math.hypot(o.hw, o.hh) : o.len + 0.13
+    const e = o.k === 'peg' || o.k === 'bumper' ? o.r : o.k === 'gift' ? Math.hypot(o.hw, o.hh) : o.len + 0.13
     if (o.k === 'spinner' && o.y > GOAL_Y - 15) continue
     for (const y of [o.y - e, o.y, o.y + e]) {
       const [L, R] = corridor(y)
@@ -221,9 +194,6 @@ export function validateCourse(obstacles: Obstacle[]): string[] {
       }
     }
   }
-  // 굴뚝 사이 · 굴뚝과 벽 사이로도 지나갈 수 있어야 한다
-  const xs = [corridor(CHIMNEY_Y)[0], ...CHIMNEYS.flatMap((x) => [x - CHIMNEY_HW, x + CHIMNEY_HW]), corridor(CHIMNEY_Y)[1]]
-  for (let i = 0; i < xs.length; i += 2) if (xs[i + 1] - xs[i] < gap) out.push(`굴뚝 옆 틈 부족: ${xs[i].toFixed(2)}~${xs[i + 1].toFixed(2)}`)
   return out
 }
 
@@ -232,7 +202,6 @@ export class RaceEngine {
   obstacles: Obstacle[] = []
   marbles: Marble[] = []
   finished: Marble[] = []
-  events: RaceEvent[] = []
   time = 0
   /** 1 = 실시간, 첫 도착 직전에 잠깐 느리게 */
   timeScale = 1
@@ -246,8 +215,6 @@ export class RaceEngine {
   private marbleOf = new Map<unknown, Marble>()
   /** 범퍼 · 슬링샷에 맞은 오너먼트 (콜백 안에선 속도를 못 바꿔서 스텝 뒤에 튕긴다) */
   private kicked: [Marble, Extract<Obstacle, { k: 'bumper' } | { k: 'kicker' }>][] = []
-  /** 굴뚝에 빠진 오너먼트 (접촉 콜백 안에선 몸체를 못 바꿔서 스텝 뒤에 처리) */
-  private sucked: Marble[] = []
   onFinish?: (m: Marble) => void
 
   constructor(entries: RaceEntry[]) {
@@ -268,10 +235,6 @@ export class RaceEngine {
         const m = this.marbleOf.get(a) ?? this.marbleOf.get(b)
         if (m) this.kicked.push([m, bump])
       }
-      if (a === CHIMNEY_KEY || b === CHIMNEY_KEY) {
-        const m = this.marbleOf.get(a === CHIMNEY_KEY ? b : a)
-        if (m && !m.warp && !this.sucked.includes(m)) this.sucked.push(m)
-      }
     })
 
     // 출발 상자: 무작위 순서로, 줄을 넓게 펴서 위아래 높이 차(먼저 떨어지는 이점)를 줄인다
@@ -286,7 +249,7 @@ export class RaceEngine {
       const key = {}
       // 무게 · 마찰 · 탄성은 모두 같다 (숨은 능력치 없음)
       body.createFixture({ shape: new Circle({ x: 0, y: 0 }, MARBLE_R), density: 1, friction: 0.08, restitution: 0.35, userData: key })
-      const m: Marble = { entry, body, x, y, angle: 0, rank: 0, finishedAt: 0, warp: null, backs: 0, stuckX: x, stuckY: y, stuckT: 0 }
+      const m: Marble = { entry, body, x, y, angle: 0, rank: 0, finishedAt: 0, stuckX: x, stuckY: y, stuckT: 0 }
       this.marbleOf.set(key, m)
       this.marbles.push(m)
     })
@@ -312,12 +275,6 @@ export class RaceEngine {
     } else if (o.k === 'gift') {
       const b = this.world.createBody({ position: { x: o.x, y: o.y }, angle: o.a })
       b.createFixture({ shape: new Box(o.hw, o.hh), friction: 0.1, restitution: 0.3 })
-    } else if (o.k === 'chimney') {
-      // 위가 열린 U 자 통 + 안쪽 감지 영역
-      const b = this.world.createBody({ position: { x: o.x, y: o.y } })
-      const { hw, hh } = o
-      b.createFixture({ shape: new Chain([{ x: -hw, y: -hh }, { x: -hw, y: hh }, { x: hw, y: hh }, { x: hw, y: -hh }], false), friction: 0.1, restitution: 0.2 })
-      b.createFixture({ shape: new Box(hw - 0.12, hh * 0.6, { x: 0, y: hh * 0.3 }, 0), isSensor: true, userData: CHIMNEY_KEY })
     }
   }
 
@@ -347,40 +304,9 @@ export class RaceEngine {
     return [...this.finished, ...running]
   }
 
-  private emit(x: number, y: number, text: string, tone: RaceEvent['tone']) {
-    this.events.push({ t: this.time, x, y, text, tone })
-    if (this.events.length > 60) this.events.splice(0, this.events.length - 60)
-  }
-
-  /** 굴뚝에 빠진 오너먼트: 잠깐 사라졌다가 반반 확률로 지름길 · 다시 위에서 나타난다 */
-  private suck(m: Marble) {
-    if (!m.body || m.warp) return
-    const ahead = m.backs >= 2 || rand() < 0.5
-    m.backs = ahead ? 0 : m.backs + 1
-    const ty = ahead ? WARP_AHEAD_Y : WARP_BACK_Y
-    const [l, r] = corridor(ty)
-    const tx = l + 2 + rand() * (r - l - 4)
-    m.warp = { at: this.time + 0.45, x: tx, y: ty, ahead }
-    m.body.setActive(false)
-    this.emit(m.x, m.y - 1, '굴뚝 워프!', 'white')
-  }
-
-  private unwarp(m: Marble) {
-    const w = m.warp!
-    m.warp = null
-    if (!m.body) return
-    m.body.setPosition({ x: w.x, y: w.y })
-    m.body.setLinearVelocity({ x: (rand() - 0.5) * 2, y: 2 })
-    m.body.setActive(true)
-    m.x = w.x
-    m.y = w.y
-    m.stuckT = this.time
-    this.emit(w.x, w.y - 0.9, w.ahead ? `${m.entry.name} 지름길!` : `${m.entry.name} 다시 위로!`, w.ahead ? 'gold' : 'blue')
-  }
-
   /** 팝 범퍼: 중심에서 바깥으로, 슬링샷: 정해진 방향으로. 원래 속도는 조금만 남긴다 */
   private kick(m: Marble, o: Extract<Obstacle, { k: 'bumper' } | { k: 'kicker' }>) {
-    if (!m.body || m.warp) return
+    if (!m.body) return
     let nx: number
     let ny: number
     if (o.k === 'bumper') {
@@ -406,11 +332,9 @@ export class RaceEngine {
         if (p) [m.x, m.y] = [p.x, p.y]
         this.kick(m, o)
       })
-      if (this.sucked.length) this.sucked.splice(0).forEach((m) => this.suck(m))
-      for (const m of this.marbles) if (m.warp && this.time >= m.warp.at) this.unwarp(m)
     }
     for (const m of this.marbles) {
-      if (!m.body || m.warp) continue
+      if (!m.body) continue
       const p = m.body.getPosition()
       m.x = p.x
       m.y = p.y

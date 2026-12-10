@@ -1,7 +1,7 @@
 // 오너먼트 레이스 그리기 (Canvas 2D).
 // 최적화: 움직이지 않는 코스는 세로 타일(캔버스)로 한 번만 그려 두고, 매 프레임에는
 // 보이는 타일 1~2장 + 회전판 · 범퍼 반짝임 · 오너먼트 · 이름만 그린다.
-import { COURSE_W, GOAL_Y, MARBLE_R, corridor, type Marble, type Obstacle, type RaceEngine, type RaceEvent } from './raceEngine'
+import { COURSE_W, GOAL_Y, MARBLE_R, corridor, type Marble, type Obstacle, type RaceEngine } from './raceEngine'
 
 const TILE_H = 16 // 타일 하나의 높이 (미터)
 const TOP_Y = -8 // 그리기 시작하는 높이
@@ -43,8 +43,6 @@ export class RaceRenderer {
   private particles: Particle[] = []
   private flakes: Flake[] = []
   private lastFinished = 0
-  /** 불꽃을 터뜨린 마지막 사건 시각 */
-  private lastEventT = -1
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -214,13 +212,6 @@ export class RaceRenderer {
 
     for (const o of e.obstacles) if (o.k === 'spinner' && visible(o.y, o.len)) this.drawSpinner(o)
 
-    // 워프 · 재출발 불꽃
-    for (const ev of e.events) {
-      if (ev.t <= this.lastEventT) continue
-      this.burst(ev.x, ev.y + 0.9, ev.tone)
-      this.lastEventT = ev.t
-    }
-
     // 도착 불꽃
     if (e.finished.length > this.lastFinished) {
       for (const m of e.finished.slice(this.lastFinished)) this.burst(m.x, GOAL_Y)
@@ -231,7 +222,7 @@ export class RaceRenderer {
     // 오너먼트 (굴러가는 대로 회전)
     const leader = e.started && e.remaining ? e.standings()[e.finished.length] : null
     for (const m of e.marbles) {
-      if (m.rank || m.warp || !visible(m.y)) continue
+      if (m.rank || !visible(m.y)) continue
       if (m === leader) {
         ctx.fillStyle = 'rgba(255, 220, 140, 0.28)'
         ctx.beginPath()
@@ -251,15 +242,13 @@ export class RaceRenderer {
     ctx.lineWidth = 3
     ctx.strokeStyle = 'rgba(6, 10, 24, 0.85)'
     for (const m of e.marbles) {
-      if (m.rank || m.warp || !visible(m.y)) continue
+      if (m.rank || !visible(m.y)) continue
       const sx = ox + m.x * S
       const sy = oy + (m.y + MARBLE_R * 1.4) * S
       ctx.strokeText(m.entry.name, sx, sy)
       ctx.fillStyle = m === leader ? '#ffe39a' : '#ffffff'
       ctx.fillText(m.entry.name, sx, sy)
     }
-
-    this.drawEvents(e.events, e.time, ox, oy, S, visible)
 
     this.drawMinimap(top, bottom, this.camX - this.w / S / 2, this.camX + this.w / S / 2)
   }
@@ -271,7 +260,6 @@ export class RaceRenderer {
       else if (o.k === 'peg' && inRange(o.y, 2)) this.drawPeg(g, o)
       else if (o.k === 'bumper' && inRange(o.y, 2)) this.drawBumper(g, o)
       else if (o.k === 'gift' && inRange(o.y, 2)) this.drawGift(g, o)
-      else if (o.k === 'chimney' && inRange(o.y, 2)) this.drawChimney(g, o)
       else if (o.k === 'kicker' && inRange(o.a[1], 4)) this.drawKicker(g, o)
     }
 
@@ -350,9 +338,8 @@ export class RaceRenderer {
     ctx.restore()
   }
 
-  private burst(x: number, y: number, tone: RaceEvent['tone'] | 'finish' = 'finish') {
-    const colors =
-      tone === 'gold' ? ['#ffe39a', '#fff6dc', '#f2b84b'] : tone === 'blue' ? ['#a0d2ff', '#d8ecff', '#6f9fe0'] : tone === 'white' ? ['#ffffff', '#d8ecff', '#ffe39a'] : ['#ffe39a', '#fff6dc', '#ff9f8a', '#9fe0b4', '#86b3e6']
+  private burst(x: number, y: number) {
+    const colors = ['#ffe39a', '#fff6dc', '#ff9f8a', '#9fe0b4', '#86b3e6']
     for (let i = 0; i < 18; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4
       const v = 4 + Math.random() * 7
@@ -383,36 +370,6 @@ export class RaceRenderer {
       if (f.y > 1.02) f.y = -0.02
       ctx.fillRect(f.x * this.w, f.y * this.h, f.r, f.r)
     }
-  }
-
-  /** 떠오르는 글씨 (워프 · 재출발). 화면 픽셀 크기로 */
-  private drawEvents(events: RaceEvent[], now: number, ox: number, oy: number, S: number, visible: (y: number) => boolean) {
-    const { ctx } = this
-    const LIFE = 1.8
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
-    const fs = Math.max(14, Math.min(34, S * 0.6))
-    ctx.font = `900 ${fs}px Pretendard, 'Apple SD Gothic Neo', sans-serif`
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 4
-    ctx.strokeStyle = 'rgba(6, 10, 24, 0.9)'
-    for (const ev of events) {
-      const age = now - ev.t
-      if (age < 0 || age > LIFE || !visible(ev.y)) continue
-      const pop = Math.min(1, age / 0.15)
-      ctx.globalAlpha = Math.min(1, (LIFE - age) / 0.4)
-      const sx = ox + ev.x * S
-      const sy = oy + (ev.y - age * 0.9) * S
-      ctx.save()
-      ctx.translate(sx, sy)
-      ctx.scale(0.6 + pop * 0.4, 0.6 + pop * 0.4)
-      ctx.strokeText(ev.text, 0, 0)
-      ctx.fillStyle = ev.tone === 'gold' ? '#ffe39a' : ev.tone === 'blue' ? '#a0d2ff' : '#ffffff'
-      ctx.fillText(ev.text, 0, 0)
-      ctx.restore()
-    }
-    ctx.globalAlpha = 1
   }
 
   /* ───────── 정적 코스 타일 ───────── */
@@ -534,33 +491,6 @@ export class RaceRenderer {
     }
   }
 
-  /** 굴뚝: 벽돌 몸통 + 눈 덮인 테두리 + 안쪽 불빛 + 물음표 */
-  private drawChimney(g: CanvasRenderingContext2D, o: Extract<Obstacle, { k: 'chimney' }>) {
-    const { x, y, hw, hh } = o
-    const wall = 0.2
-    g.fillStyle = '#8e2f2f'
-    g.fillRect(x - hw - wall, y - hh, wall, hh * 2 + wall)
-    g.fillRect(x + hw, y - hh, wall, hh * 2 + wall)
-    g.fillRect(x - hw - wall, y + hh, hw * 2 + wall * 2, wall)
-    const grad = g.createLinearGradient(0, y - hh, 0, y + hh)
-    grad.addColorStop(0, 'rgba(20, 12, 24, 0.9)')
-    grad.addColorStop(1, 'rgba(242, 140, 60, 0.75)')
-    g.fillStyle = grad
-    g.fillRect(x - hw, y - hh, hw * 2, hh * 2)
-    // 눈 덮인 테두리
-    g.fillStyle = '#fbfdff'
-    for (const ex of [x - hw - wall, x + hw]) {
-      g.beginPath()
-      g.ellipse(ex + wall / 2, y - hh, wall * 0.9, 0.14, 0, 0, Math.PI * 2)
-      g.fill()
-    }
-    g.fillStyle = '#ffe39a'
-    g.font = `900 0.95px Pretendard, 'Apple SD Gothic Neo', sans-serif`
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText('?', x, y + 0.1)
-  }
-
   private drawGoal(g: CanvasRenderingContext2D) {
     const y = GOAL_Y
     const [x0, x1] = corridor(GOAL_Y)
@@ -605,7 +535,7 @@ export class RaceRenderer {
           pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)))
           g.stroke()
         } else if (o.k !== 'spinner') {
-          g.fillStyle = o.k === 'bumper' ? '#e9cf86' : o.k === 'gift' || o.k === 'chimney' ? '#c4434c' : 'rgba(238, 244, 251, 0.6)'
+          g.fillStyle = o.k === 'bumper' ? '#e9cf86' : o.k === 'gift' ? '#c4434c' : 'rgba(238, 244, 251, 0.6)'
           g.fillRect(o.x - 0.4, o.y - 0.4, 0.8, 0.8)
         } else {
           g.fillStyle = '#d8ecff'
@@ -628,7 +558,7 @@ export class RaceRenderer {
     const r = Math.min(COURSE_W + 0.2, vr)
     ctx.strokeRect(mx + l * ms - 2, my + (top - TOP_Y) * ms, (r - l) * ms + 4, (bottom - top) * ms)
     for (const m of this.engine.marbles) {
-      if (m.rank || m.warp) continue
+      if (m.rank) continue
       ctx.fillStyle = '#ffe39a'
       ctx.fillRect(mx + m.x * ms - 1.5, my + (m.y - TOP_Y) * ms - 1.5, 3, 3)
     }
