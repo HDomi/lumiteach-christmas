@@ -296,7 +296,9 @@ export async function createInvite(label: string, expiresAt: number) {
   return code
 }
 export const setInviteActive = (code: string, active: boolean) => set(ref(db, `invites/${code}/active`), active)
-export const deleteInvite = (code: string) => set(ref(db, `invites/${code}`), null)
+/** 초대 링크 여러 개를 한 번에 지운다 (새 링크로 바꾸거나 예전 링크를 정리할 때) */
+export const deleteInvites = (codes: string[]) =>
+  update(ref(db), Object.fromEntries(codes.map((c) => [`invites/${c}`, null])))
 
 export async function createDisplay(label: string) {
   const code = randomCode(10)
@@ -304,7 +306,8 @@ export async function createDisplay(label: string) {
   return code
 }
 export const setDisplayActive = (code: string, active: boolean) => set(ref(db, `displays/${code}/active`), active)
-export const deleteDisplay = (code: string) => set(ref(db, `displays/${code}`), null)
+export const deleteDisplays = (codes: string[]) =>
+  update(ref(db), Object.fromEntries(codes.map((c) => [`displays/${c}`, null])))
 
 export const subscribeBudget = (cb: (c: Partial<BudgetCounts>) => void): Unsub =>
   listen('budget/counts', (s) => cb(s.val() ?? {}))
