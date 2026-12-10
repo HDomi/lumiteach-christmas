@@ -30,6 +30,15 @@ const remaining = ref(0)
 const manual = ref(false)
 const exitFocus = ref(false)
 const slow = ref(false)
+/** 위쪽 가운데 한마디 (선두 교체 · 간발의 차). key 가 바뀌면 다시 튀어나온다 */
+const callout = ref<{ key: number; text: string } | null>(null)
+let calloutKey = 0
+let calloutTimer = 0
+function shout(text: string) {
+  callout.value = { key: ++calloutKey, text }
+  clearTimeout(calloutTimer)
+  calloutTimer = window.setTimeout(() => (callout.value = null), 1800)
+}
 
 let engine: RaceEngine | null = null
 let renderer: RaceRenderer | null = null
@@ -77,6 +86,7 @@ function loop(t0: number) {
     // 첫 도착 직전(선두가 도착선 4m 앞)에는 잠깐 느리게
     engine.timeScale = engine.started && !engine.finished.length && engine.leaderY() > GOAL_Y_NEAR ? 0.4 : 1
     engine.update(dt)
+    watchRace()
     renderer.render(dt)
     if (manual.value !== renderer.manual) manual.value = renderer.manual
     if (exitFocus.value !== renderer.exitFocus) exitFocus.value = renderer.exitFocus
@@ -88,6 +98,20 @@ function loop(t0: number) {
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)
+}
+
+/** 선두가 바뀌면 위쪽에 알린다. 첫 도착 전까지, 출발 직후 뭉쳐 있을 땐 빼고,
+ *  비슷한 높이에서 깜빡이지 않게 2초에 한 번까지 */
+let leaderId = ''
+let leaderAt = -9
+function watchRace() {
+  const e = engine
+  if (!e?.started || e.finished.length) return
+  const lead = e.standings()[0]
+  if (!lead || lead.entry.id === leaderId || e.time - leaderAt < 2) return
+  if (leaderId && e.time > 5) shout(`선두 교체! ${lead.entry.name}`)
+  leaderId = lead.entry.id
+  leaderAt = e.time
 }
 
 let ro: ResizeObserver | null = null
@@ -142,6 +166,9 @@ onMounted(async () => {
   engine.onFinish = (m: Marble) => {
     ranks.value = [...ranks.value, { rank: m.rank, entry: m.entry }]
     remaining.value = engine!.remaining
+    // 상위권이 0.2초 안에 줄줄이 들어오면
+    const prev = engine!.finished[m.rank - 2]
+    if (prev && m.rank <= 3 && m.finishedAt - prev.finishedAt < 0.2) shout(`간발의 차! ${prev.entry.name} vs ${m.entry.name}`)
     emit('finish', m.rank, m.entry)
     if (!engine!.remaining) later(1500, () => emit('done'))
   }
@@ -158,6 +185,7 @@ onBeforeUnmount(() => {
   alive = false
   cancelAnimationFrame(raf)
   timers.forEach(clearTimeout)
+  clearTimeout(calloutTimer)
   ro?.disconnect()
 })
 
@@ -180,16 +208,16 @@ const colorOf = (e: RaceEntry) => e.color as OrnamentColor
     />
 
     <div class="hud">
-      <Transition name="chip"><span v-if="slow" class="chip slow">⏱ 슬로모션</span></Transition>
-      <Transition name="chip"><span v-if="exitFocus && !manual" class="chip">🔍 출구 확대</span></Transition>
+      <Transition name="chip"><span v-if="slow" class="chip slow">슬로모션</span></Transition>
+      <Transition name="chip"><span v-if="exitFocus && !manual" class="chip">출구 확대</span></Transition>
       <Transition name="chip">
-        <button v-if="manual" type="button" class="chip btn-auto" @click="resumeAuto">🎯 자동 시점으로</button>
+        <button v-if="manual" type="button" class="chip btn-auto" @click="resumeAuto">자동 시점으로</button>
       </Transition>
       <span v-if="!manual" class="hint">끌어서 둘러보기 · ⌘/Ctrl+휠 확대 · 미니맵 클릭</span>
     </div>
 
     <div class="board">
-      <p class="board-title">🏁 도착 순서</p>
+      <p class="board-title">도착 순서</p>
       <TransitionGroup tag="ol" name="rank" class="board-list">
         <li v-for="r in ranks" :key="r.entry.id">
           <span class="b-rank">{{ r.rank }}</span>
@@ -199,6 +227,10 @@ const colorOf = (e: RaceEntry) => e.color as OrnamentColor
       </TransitionGroup>
       <p v-if="remaining" class="board-left">달리는 중 {{ remaining }}명</p>
     </div>
+
+    <Transition name="callout">
+      <div v-if="callout" :key="callout.key" class="callout">{{ callout.text }}</div>
+    </Transition>
 
     <Transition name="count">
       <div v-if="countdown" :key="countdown" class="count">{{ countdown }}</div>
@@ -293,6 +325,28 @@ const colorOf = (e: RaceEntry) => e.color as OrnamentColor
 .count-leave-to { opacity: 0; }
 @keyframes count-in {
   from { opacity: 0; transform: scale(2.2); }
+}
+.callout {
+  position: absolute;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1vh 2.6vh;
+  border-radius: 999px;
+  background: rgba(16, 27, 52, 0.92);
+  border: 1px solid rgba(233, 207, 134, 0.6);
+  box-shadow: 0 0 3vh rgba(255, 210, 120, 0.35);
+  color: #ffe39a;
+  font-size: 3vh;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.callout-enter-active { animation: callout-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.callout-leave-active { transition: opacity 0.3s; }
+.callout-leave-to { opacity: 0; }
+@keyframes callout-in {
+  from { opacity: 0; transform: translateX(-50%) scale(1.8); }
 }
 .sprite-src { position: absolute; left: -9999px; top: 0; width: 100px; height: 120px; overflow: hidden; }
 </style>
