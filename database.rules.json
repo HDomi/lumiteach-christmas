@@ -238,6 +238,10 @@
         "at": {
           ".validate": "newData.isNumber()"
         },
+        "doneAt": {
+          ".write": "auth != null && data.parent().child('at').exists() && !data.exists() && newData.exists()",
+          ".validate": "newData.isNumber() && newData.val() === now"
+        },
         "$other": {
           ".validate": false
         }

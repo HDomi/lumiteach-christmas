@@ -14,6 +14,7 @@ const stage = ref<DrawStage | null>(null)
 const unsub = subscribeDrawStage((s) => (stage.value = s))
 onBeforeUnmount(unsub)
 
+const stageLabel = computed(() => (!stage.value ? '추첨 전' : stage.value.doneAt ? '추첨 완료' : '추첨 진행 중'))
 const order = computed(() => byPriceDesc(gifts.value))
 const busy = ref(false)
 
@@ -41,7 +42,7 @@ async function reset() {
     <div class="kpis">
       <div class="kpi"><span>참여자</span><strong>{{ members.length }}명</strong></div>
       <div class="kpi"><span>트리에 걸린 소원</span><strong>{{ gifts.length }}개</strong></div>
-      <div class="kpi"><span>TV 화면</span><strong>{{ stage ? '추첨 진행 중' : '추첨 전' }}</strong></div>
+      <div class="kpi"><span>TV 화면</span><strong>{{ stageLabel }}</strong></div>
     </div>
 
     <div class="card control">

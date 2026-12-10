@@ -272,6 +272,16 @@ describe('추첨', () => {
     await assertSucceeds(db('admin').ref('draw').remove())
     await assertSucceeds(db('u1').ref('draw').once('value'))
   })
+  it('레이스가 끝나면 TV(익명)가 추첨 완료를 한 번만 적는다', async () => {
+    const TS = { '.sv': 'timestamp' }
+    await assertFails(db('stranger').ref('draw/stage/doneAt').set(TS))
+    await assertSucceeds(db('admin').ref('draw/stage').set({ phase: 'lineup', at: 1 }))
+    await assertFails(db('stranger').ref('draw/stage/doneAt').set(123))
+    await assertSucceeds(db('stranger').ref('draw/stage/doneAt').set(TS))
+    await assertFails(db('stranger').ref('draw/stage/doneAt').set(TS))
+    await assertFails(db('stranger').ref('draw/stage/doneAt').remove())
+    await assertFails(db('stranger').ref('draw/stage/phase').set('lineup'))
+  })
 })
 
 describe('전체 데이터 삭제', () => {

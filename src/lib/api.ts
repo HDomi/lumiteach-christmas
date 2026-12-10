@@ -331,12 +331,17 @@ export const saveBudget = (c: BudgetCounts) => set(ref(db, 'budget/counts'), c)
 export interface DrawStage {
   phase: 'lineup'
   at: number
+  /** TV 에서 오너먼트 레이스가 끝난 시각 (TV 가 한 번 적는다. 다시 연출하면 지워진다) */
+  doneAt?: number
 }
 
 export const subscribeDrawStage = (cb: (s: DrawStage | null) => void, onError?: (e: Error) => void): Unsub =>
   listen('draw/stage', (s) => cb(s.val()), onError)
 
 export const startDrawStage = () => set(ref(db, 'draw/stage'), { phase: 'lineup', at: Date.now() })
+
+/** TV 가 레이스를 끝까지 보여 줬을 때 '추첨 완료'를 적는다. 이미 적혀 있거나 무대가 바뀌었으면 규칙이 막는다 */
+export const markDrawDone = () => set(ref(db, 'draw/stage/doneAt'), serverTimestamp())
 
 /** 추첨 무대를 처음으로 (예전 한 명씩 뽑기 데이터가 남아 있어도 같이 지운다) */
 export const resetDraw = () => set(ref(db, 'draw'), null)

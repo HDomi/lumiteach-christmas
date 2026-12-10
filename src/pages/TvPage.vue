@@ -8,7 +8,7 @@ import DrawRace from '../components/DrawRace.vue'
 import type { RaceEntry } from '../race/raceEngine'
 import TvIntro from '../components/TvIntro.vue'
 import WishTree from '../components/WishTree.vue'
-import { subscribeDrawStage, watchDisplay, type DrawStage } from '../lib/api'
+import { markDrawDone, subscribeDrawStage, watchDisplay, type DrawStage } from '../lib/api'
 import { dday, won } from '../lib/format'
 import { useGiftStore } from '../lib/giftStore'
 import { inviteLink } from '../lib/links'
@@ -149,6 +149,12 @@ watch(faded, (v) => {
 function onRaceFinish(rank: number, entry: RaceEntry) {
   winners.value = { ...winners.value, [rank]: entry }
 }
+/* 레이스가 끝까지 끝나면 어드민 '추첨 완료' 표시용으로 한 번 적는다 (미리보기는 DB 를 건드리지 않음, TV 여러 대면 먼저 끝난 쪽만) */
+let previewDraw = false
+function onRaceDone() {
+  if (previewDraw || !stage.value || stage.value.doneAt) return
+  markDrawDone().catch(() => {})
+}
 const treeEl = ref<HTMLElement>()
 let unsubDraw: (() => void) | null = null
 watch(
@@ -159,12 +165,15 @@ watch(
     if (v !== 'ok') return
     // 로컬 개발 서버에서만: /tv/코드?preview=draw 로 DB 를 건드리지 않고 추첨 연출을 미리 본다
     if (import.meta.env.DEV && route.query.preview === 'draw') {
+      previewDraw = true
       stageInstant.value = false
       stage.value = { phase: 'lineup', at: Date.now() }
       return
     }
     let first = true
     unsubDraw = subscribeDrawStage((st) => {
+      // 같은 무대에 '추첨 완료'(doneAt)만 붙은 거면 연출은 그대로 둔다
+      if (!first && st && stage.value && st.at === stage.value.at) return void (stage.value = st)
       stageInstant.value = first
       first = false
       gone.value = new Set()
@@ -298,7 +307,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
       <Transition name="race">
         <div v-if="raceOn && stage" class="race-area">
-          <DrawRace :key="stage.at" :gifts="gifts" @finish="onRaceFinish" />
+          <DrawRace :key="stage.at" :gifts="gifts" @finish="onRaceFinish" @done="onRaceDone" />
         </div>
       </Transition>
 

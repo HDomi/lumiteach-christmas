@@ -251,6 +251,12 @@ const rules = {
         '.validate': "newData.hasChildren(['phase', 'at'])",
         phase: { '.validate': "newData.isString() && newData.val().matches(/^(lineup)$/)" },
         at: { '.validate': 'newData.isNumber()' },
+        // 레이스가 끝나면 TV(익명 로그인)가 한 번만 적는다 → 어드민 '추첨 완료' 표시용.
+        // 무대가 열려 있고, 아직 안 적혔고, 서버 시각일 때만
+        doneAt: {
+          '.write': "auth != null && data.parent().child('at').exists() && !data.exists() && newData.exists()",
+          '.validate': 'newData.isNumber() && newData.val() === now',
+        },
         $other: { '.validate': false },
       },
       $other: { '.validate': false },
