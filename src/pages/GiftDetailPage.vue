@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 공유 링크용 선물 상세 (#/gifts/:id)
+// 공유 링크용 선물 상세 (/gifts/:id)
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import GiftImage from '../components/GiftImage.vue'

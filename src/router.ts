@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory, type RouteLocationNormalized } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { canView, session, startSession, whenProfileReady } from './lib/session'
 
 declare module 'vue-router' {
@@ -13,9 +13,14 @@ declare module 'vue-router' {
   }
 }
 
+// 예전에 나간 해시 링크(…/#/join/코드)를 일반 경로(…/join/코드)로 옮긴다
+if (location.hash.startsWith('#/')) {
+  history.replaceState(history.state, '', import.meta.env.BASE_URL + location.hash.slice(2))
+}
+
 export const router = createRouter({
-  // GitHub Pages 는 경로 재작성이 없어 해시 방식으로 공유 링크가 항상 열리게 한다
-  history: createWebHashHistory(),
+  // GitHub Pages 는 경로 재작성이 없어 빌드 때 index.html 을 404.html 로 복사해 깊은 경로도 앱이 뜨게 한다
+  history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior: () => ({ top: 0 }),
   routes: [
     { path: '/', name: 'main', component: () => import('./pages/MainPage.vue') },

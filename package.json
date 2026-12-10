@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "vue-tsc -b && vite build && cp dist/index.html dist/404.html",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "test:rules": "firebase emulators:exec --only auth,database --project demo-lumi-wish \"vitest run tests/rules\"",
