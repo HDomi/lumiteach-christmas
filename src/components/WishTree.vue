@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 플랫 일러스트 트리 + 오너먼트. 층마다 시차를 달리 줘서 3D 배경 위에 종이 디오라마처럼 보이게 한다.
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch, watchEffect } from 'vue'
 import { won } from '../lib/format'
 import { parallax } from '../lib/parallax'
 import {
@@ -28,8 +28,10 @@ const props = withDefaults(
     starButton?: boolean
     /** 별 버튼이 연 패널이 열려 있는지 (닫혀 있을 때만 '눌러 보세요' 연출) */
     starActive?: boolean
+    /** 트리에서 떼어 낸 오너먼트 (TV 추첨 무대에서 떨어져 나간 것). 자리는 그대로 두고 숨긴다 */
+    hiddenIds?: Set<string>
   }>(),
-  { mode: 'main', highlightId: null, starButton: false, starActive: false },
+  { mode: 'main', highlightId: null, starButton: false, starActive: false, hiddenIds: () => new Set<string>() },
 )
 const emit = defineEmits<{ select: [gift: Gift]; star: [] }>()
 
@@ -132,16 +134,22 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
 
 const hovered = ref<string | null>(null)
 
-/** 층별 시차 이동량 (viewBox 단위) */
-const shift = (k: number) => ({
-  transform: `translate3d(${(parallax.x * k) / 10}%, ${(parallax.y * k * 0.6) / 10}%, 0)`,
+/**
+ * 층별 시차: 값은 루트의 CSS 변수(--px, --py)로만 넘기고 층마다 계수(--k)를 곱한다.
+ * 템플릿에서 parallax 를 읽으면 TV 자동 시차 때문에 트리 전체가 매 프레임 다시 렌더링된다.
+ */
+const shift = (k: number) => ({ '--k': k })
+const rootEl = ref<HTMLElement>()
+watchEffect(() => {
+  rootEl.value?.style.setProperty('--px', parallax.x.toFixed(4))
+  rootEl.value?.style.setProperty('--py', parallax.y.toFixed(4))
 })
 
 const pct = (v: number, total: number) => `${(v / total) * 100}%`
 </script>
 
 <template>
-  <div :class="['tree', `mode-${mode}`]" :style="{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }">
+  <div ref="rootEl" :class="['tree', `mode-${mode}`]" :style="{ aspectRatio: `${VIEW_W} / ${VIEW_H}` }">
     <!-- 0. 트리 뒤 따뜻한 빛 -->
     <div class="layer glow" :style="shift(4)" />
 
@@ -217,9 +225,11 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
       <div
         v-for="(p, i) in placed"
         :key="p.gift.id"
+        :data-gift-id="p.gift.id"
         :class="[
           'slot',
           {
+            gone: hiddenIds.has(p.gift.id),
             drop: dropping.has(p.gift.id),
             hl: highlightId === p.gift.id,
             hover: hovered === p.gift.id,
@@ -261,12 +271,15 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
     <!-- 4. 별 (가장 앞) -->
     <svg class="layer front" :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`" :style="shift(22)" aria-hidden="true">
       <defs>
-        <filter id="star-glow" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation="14" />
-        </filter>
+        <!-- 별 뒤 빛: 블러 필터 대신 그라데이션 원 (필터는 깜빡일 때마다 다시 계산돼 무겁다) -->
+        <radialGradient :id="`${uid}-star-glow`">
+          <stop offset="0" stop-color="#ffe39a" stop-opacity=".9" />
+          <stop offset=".45" stop-color="#ffe39a" stop-opacity=".45" />
+          <stop offset="1" stop-color="#ffe39a" stop-opacity="0" />
+        </radialGradient>
       </defs>
       <g :class="['star', { cta: starButton && !starActive }]">
-        <polygon class="star-glow" :points="starPts" fill="#ffe39a" filter="url(#star-glow)" />
+        <circle class="star-glow" :cx="STAR.x" :cy="STAR.y" :r="STAR.r * 1.55" :fill="`url(#${uid}-star-glow)`" />
         <polygon :points="starPts" fill="#f0d27e" />
         <polygon :points="starInner" fill="#f8e3a6" opacity=".55" />
       </g>
@@ -298,10 +311,13 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
   inset: 0;
   width: 100%;
   height: 100%;
+  transform: translate3d(calc(var(--px, 0) * var(--k, 0) * 0.1%), calc(var(--py, 0) * var(--k, 0) * 0.06%), 0);
   transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.3, 1);
   will-change: transform;
   overflow: visible;
 }
+/* TV 자동 시차는 이미 부드럽게 움직이므로 transition 을 매 프레임 다시 걸지 않는다 */
+.mode-tv .layer { transition: none; }
 .front { pointer-events: none; }
 .glow {
   background: radial-gradient(ellipse 46% 42% at 50% 55%, rgba(255, 214, 140, 0.16), transparent 70%);
@@ -312,9 +328,10 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
 .bulb-0 { fill: #ffe7a3; }
 .bulb-1 { fill: #ff9f8a; }
 .bulb-2 { fill: #fff6dc; }
+/* filter 를 애니메이션하면 SVG 전체를 매 프레임 다시 그린다. 투명도만 바꾼다 */
 @keyframes twinkle {
-  0%, 100% { opacity: 1; filter: drop-shadow(0 0 6px rgba(255, 225, 150, 0.9)); }
-  50% { opacity: 0.45; filter: none; }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
 }
 .spark {
   fill: #fff6dc;
@@ -434,6 +451,9 @@ const pct = (v: number, total: number) => `${(v / total) * 100}%`
   background: rgba(233, 207, 134, 0.75);
   transform: translateX(-50%);
 }
+
+/* 추첨 무대에서 떨어져 나간 오너먼트 (날아가는 복제본이 대신 보인다) */
+.slot.gone { visibility: hidden; pointer-events: none; }
 
 /* 새로 걸리는 오너먼트: 위에서 떨어져 통통 튀며 멈춤 */
 .slot.drop { animation: drop 1.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }

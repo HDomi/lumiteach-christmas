@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 function joinPatch(uid: string, mid: string, nickname: string, code = 'INV1', pin = '1234') {
   return {
-    [`members/${mid}`]: { nickname, joinedAt: TS, createdBy: uid, inviteCode: code },
+    [`members/${mid}`]: { nickname, joinedAt: TS, createdBy: uid, inviteCode: code, ornament: { shape: 'bell', color: 'gold' } },
     [`memberPrivate/${mid}`]: { realName: '홍길동', pin },
     [`nicknames/${nickname.toLowerCase().replaceAll(' ', '')}`]: mid,
     [`uidMember/${uid}`]: mid,
@@ -262,13 +262,14 @@ describe('어드민 비밀번호', () => {
 })
 
 describe('추첨', () => {
-  it('어드민만 쓰고, 이미 나간 선물 · 당첨자는 덮어쓸 수 없다', async () => {
+  it('추첨 무대는 어드민만 열고, 누구나 본다', async () => {
     await join('u1', 'm1', '루미')
-    await assertFails(db('u1').ref('draw/results/g1').set({ participantId: 'p1', drawnAt: 1, round: 1 }))
-    await assertFails(db('stranger').ref('draw/current').set({ round: 1 }))
-    await assertSucceeds(db('admin').ref('draw/results/g1').set({ participantId: 'p1', drawnAt: 1, round: 1 }))
-    await assertFails(db('admin').ref('draw/results/g1').set({ participantId: 'p2', drawnAt: 2, round: 2 }))
-    await assertSucceeds(db('admin').ref('draw/results').remove())
+    await assertFails(db('u1').ref('draw/stage').set({ phase: 'lineup', at: 1 }))
+    await assertFails(db('stranger').ref('draw/stage').set({ phase: 'lineup', at: 1 }))
+    await assertSucceeds(db('admin').ref('draw/stage').set({ phase: 'lineup', at: 1 }))
+    await assertFails(db('admin').ref('draw/stage').set({ phase: 'nope', at: 1 }))
+    await assertFails(db('admin').ref('draw/results/g1').set({ participantId: 'p1' }))
+    await assertSucceeds(db('admin').ref('draw').remove())
     await assertSucceeds(db('u1').ref('draw').once('value'))
   })
 })

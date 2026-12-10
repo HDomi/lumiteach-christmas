@@ -20,6 +20,13 @@ const NEW_ROOT = 'newData.parent().parent()'
 const str = (min, max) => `newData.isString() && newData.val().length >= ${min} && newData.val().length <= ${max}`
 const HTTP_URL = 'newData.isString() && newData.val().length <= 2000 && newData.val().matches(/^https?:\\/\\/[^ ]+$/)'
 
+const ORNAMENT = {
+  '.validate': "newData.hasChildren(['shape', 'color'])",
+  shape: { '.validate': 'newData.isString() && newData.val().matches(/^(ball|bell|star|gift|drop)$/)' },
+  color: { '.validate': 'newData.isString() && newData.val().matches(/^(red|gold|green|pink|cream|blue)$/)' },
+  $other: { '.validate': false },
+}
+
 const giftCreate = [
   "newData.hasChildren(['name', 'price', 'url', 'anonymous', 'ornament', 'createdAt', 'purchased', 'hasImage'])",
   `${S('registrationOpen')}.val() === true`,
@@ -146,6 +153,8 @@ const rules = {
         joinedAt: { '.validate': 'newData.isNumber()' },
         createdBy: { '.validate': 'newData.isString()' },
         inviteCode: { '.validate': 'newData.isString()' },
+        // 트리에 걸리는 내 오너먼트 (참여할 때 고른다. 선물과 사람이 1:1 이라 오너먼트는 사람 것)
+        ornament: ORNAMENT,
         $other: { '.validate': false },
       },
     },
@@ -188,12 +197,7 @@ const rules = {
         message: { '.validate': str(0, 300) },
         anonymous: { '.validate': 'newData.isBoolean()' },
         displayName: { '.validate': str(1, 12) },
-        ornament: {
-          '.validate': "newData.hasChildren(['shape', 'color'])",
-          shape: { '.validate': 'newData.isString() && newData.val().matches(/^(ball|bell|star|gift|drop)$/)' },
-          color: { '.validate': 'newData.isString() && newData.val().matches(/^(red|gold|green|pink|cream|blue)$/)' },
-          $other: { '.validate': false },
-        },
+        ornament: ORNAMENT,
         createdAt: { '.validate': 'newData.isNumber()' },
         purchased: { '.validate': 'newData.isBoolean()' },
         purchasedPrice: { '.validate': 'newData.isNumber() && newData.val() >= 0' },
@@ -242,9 +246,14 @@ const rules = {
     draw: {
       '.read': CAN_VIEW,
       '.write': ADMIN,
-      // 같은 선물 · 같은 사람이 두 번 뽑히지 않게: 이미 있는 결과는 덮어쓸 수 없다 (초기화는 삭제로)
-      results: { $gid: { '.validate': '!data.exists()' } },
-      winners: { $pid: { '.validate': '!data.exists()' } },
+      // TV 추첨 무대 (어드민이 '추첨 시작'을 누르면 lineup)
+      stage: {
+        '.validate': "newData.hasChildren(['phase', 'at'])",
+        phase: { '.validate': "newData.isString() && newData.val().matches(/^(lineup)$/)" },
+        at: { '.validate': 'newData.isNumber()' },
+        $other: { '.validate': false },
+      },
+      $other: { '.validate': false },
     },
   },
 }

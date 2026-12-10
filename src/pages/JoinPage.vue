@@ -4,12 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseModal from '../components/BaseModal.vue'
 import GiftListModal from '../components/GiftListModal.vue'
 import GuideContent from '../components/GuideContent.vue'
+import OrnamentPicker from '../components/OrnamentPicker.vue'
 import { claimMember, fetchInvite, isInviteUsable, isNicknameTaken, joinWithInvite } from '../lib/api'
 import { NICKNAME_FORBIDDEN } from '../lib/format'
 import { useGiftStore } from '../lib/giftStore'
 import { session, whenProfileReady } from '../lib/session'
 import { toast } from '../lib/toast'
-import type { Invite } from '../lib/types'
+import { ORNAMENT_COLORS, ORNAMENT_SHAPES, type Invite, type Ornament } from '../lib/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,7 +52,15 @@ watch(
 )
 
 /* 처음 참여 */
-const form = reactive({ realName: '', nickname: '', pin: '', pin2: '' })
+const pickRandom = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]
+const form = reactive({
+  realName: '',
+  nickname: '',
+  pin: '',
+  pin2: '',
+  // 트리에 걸리는 건 사람이다 (선물과 1:1). 참여할 때 내 오너먼트를 고른다
+  ornament: { shape: pickRandom(ORNAMENT_SHAPES), color: pickRandom(ORNAMENT_COLORS) } as Ornament,
+})
 const nickTaken = ref(false)
 const touched = reactive({ realName: false, nickname: false, pin: false, pin2: false })
 
@@ -86,7 +95,14 @@ async function submitJoin() {
   try {
     await checkNick()
     if (nickTaken.value) return
-    await joinWithInvite({ uid: session.uid, code: code.value, realName: form.realName, nickname: form.nickname, pin: form.pin })
+    await joinWithInvite({
+      uid: session.uid,
+      code: code.value,
+      realName: form.realName,
+      nickname: form.nickname,
+      pin: form.pin,
+      ornament: form.ornament,
+    })
     toast(`${form.nickname.trim()}님, 환영해요! 🎄`, 'ok')
     router.replace({ name: 'main' })
   } catch (e) {
@@ -217,6 +233,11 @@ const digitsOnly = (v: string) => v.replace(/\D/g, '').slice(0, 4)
               />
               <span v-if="touched.pin2 && errors.pin2" class="err">{{ errors.pin2 }}</span>
             </div>
+          </div>
+          <div class="field">
+            <label>트리에 걸릴 내 오너먼트</label>
+            <OrnamentPicker v-model="form.ornament" />
+            <span class="hint">나를 나타내는 오너먼트예요. 소원을 걸면 이 모양으로 트리에 달려요.</span>
           </div>
           <p class="hint-box">📱 PC에서 참여하고 휴대폰으로 다시 들어올 때 닉네임 + PIN 으로 이어갈 수 있어요.</p>
           <button class="btn btn-primary btn-block" :disabled="busy">{{ busy ? '참여하는 중…' : '참여하고 트리 보러 가기' }}</button>

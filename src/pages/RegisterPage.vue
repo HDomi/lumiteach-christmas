@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import OrnamentArt from '../components/OrnamentArt.vue'
 import OrnamentPicker from '../components/OrnamentPicker.vue'
 import { createGift, subscribeMySlots } from '../lib/api'
 import { formatPriceInput, isHttpUrl, parsePrice, won } from '../lib/format'
@@ -40,6 +41,8 @@ const form = reactive({
   imageData: '',
   ornament: { shape: pickRandom(ORNAMENT_SHAPES), color: pickRandom(ORNAMENT_COLORS) } as Ornament,
 })
+/** 참여할 때 고른 내 오너먼트. 예전 참여자(오너먼트 없음)만 여기서 고른다 */
+const myOrnament = computed(() => session.member?.ornament ?? null)
 const touched = reactive<Record<string, boolean>>({})
 const busy = ref(false)
 const imgBusy = ref(false)
@@ -127,7 +130,7 @@ async function submit() {
         url: form.url,
         message: form.message,
         anonymous: form.anonymous,
-        ornament: form.ornament,
+        ornament: myOrnament.value ?? form.ornament,
         imageUrl: form.imageMode === 'url' ? form.imageUrl : undefined,
         imageData: form.imageMode === 'upload' && form.imageData ? form.imageData : undefined,
       },
@@ -220,7 +223,14 @@ async function submit() {
         <span class="hint right">{{ form.message.length }}/300</span>
       </div>
 
-      <div class="field">
+      <div v-if="myOrnament" class="field">
+        <label>내 오너먼트</label>
+        <div class="mine">
+          <span class="mine-art"><OrnamentArt :shape="myOrnament.shape" :color="myOrnament.color" /></span>
+          <span class="hint">참여할 때 고른 오너먼트로 트리에 걸려요.</span>
+        </div>
+      </div>
+      <div v-else class="field">
         <label>오너먼트 디자인</label>
         <OrnamentPicker v-model="form.ornament" />
       </div>
@@ -268,4 +278,6 @@ async function submit() {
 .anon small { display: block; font-size: 12.5px; margin-top: 2px; }
 .big { font-size: 17px; padding: 16px; }
 .mt { margin-top: 14px; }
+.mine { display: flex; align-items: center; gap: 14px; }
+.mine-art { width: 52px; flex: none; }
 </style>

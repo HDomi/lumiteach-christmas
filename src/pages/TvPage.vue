@@ -3,15 +3,19 @@
 import QRCode from 'qrcode'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import DrawOverlay from '../components/DrawOverlay.vue'
+import DrawLineup from '../components/DrawLineup.vue'
+import DrawRace from '../components/DrawRace.vue'
+import type { RaceEntry } from '../race/raceEngine'
 import TvIntro from '../components/TvIntro.vue'
 import WishTree from '../components/WishTree.vue'
-import { subscribeDraw, watchDisplay, type DrawState } from '../lib/api'
+import { subscribeDrawStage, watchDisplay, type DrawStage } from '../lib/api'
 import { dday, won } from '../lib/format'
 import { useGiftStore } from '../lib/giftStore'
 import { inviteLink } from '../lib/links'
 import { setAutoParallax } from '../lib/parallax'
+import { sceneFaded } from '../lib/sceneFade'
 import { session, whenProfileReady } from '../lib/session'
+import titleImg from '../assets/draw-title.webp'
 
 const route = useRoute()
 const code = computed(() => String(route.params.code ?? ''))
@@ -72,6 +76,7 @@ function replayIntro() {
 const panelOpen = ref(false)
 // 패널이 열려 있으면 패널 바깥(나무 영역)을 누를 때 닫는다. 별은 자체 토글이라 제외
 function onStageClick(e: MouseEvent) {
+  if (stage.value) return
   if (panelOpen.value && !(e.target as Element).closest('.star-hit')) panelOpen.value = false
 }
 
@@ -79,7 +84,7 @@ function onStageClick(e: MouseEvent) {
 const highlight = ref<string | null>(null)
 let hlIdx = 0
 const hlTimer = window.setInterval(() => {
-  if (!gifts.value.length) return (highlight.value = null)
+  if (!gifts.value.length || stage.value) return (highlight.value = null)
   hlIdx = (hlIdx + 1) % gifts.value.length
   highlight.value = gifts.value[hlIdx].id
 }, 6000)
@@ -92,7 +97,7 @@ watch(gifts, (list) => {
   const ids = new Set(list.map((g) => g.id))
   if (known && list.length) {
     const fresh = list.find((g) => !known!.has(g.id))
-    if (fresh) {
+    if (fresh && !stage.value) {
       banner.value = `🎁 ${fresh.anonymous ? '누군가' : `${fresh.displayName}님`}이 '${fresh.name}' 소원을 걸었어요!`
       highlight.value = fresh.id
       window.clearTimeout(bannerTimer)
@@ -113,17 +118,80 @@ watch(
   { immediate: true },
 )
 
-/* 추첨 */
-const draw = ref<DrawState>({ participants: [], results: [], current: null })
+/* 추첨 무대: 어드민이 '추첨 시작'을 누르면 패널이 열리고 오너먼트가 떨어지며 카드가 세워진다.
+   TV 를 새로 열었을 때 이미 진행 중이면 연출 없이 끝난 상태로 보여 준다 */
+const stage = ref<DrawStage | null>(null)
+const stageInstant = ref(false)
+const gone = ref(new Set<string>())
+const titleOn = ref(false)
+/* 타이틀이 뜨고 약 2초 뒤 왼쪽(나무 · 타이틀)과 배경을 걷어 내고 오른쪽 상품 패널만 남긴다 */
+const faded = ref(false)
+let fadeTimer = 0
+watch(titleOn, (on) => {
+  window.clearTimeout(fadeTimer)
+  if (!on) return (faded.value = false)
+  // 타이틀은 0.25초 뒤부터 내려앉는다
+  fadeTimer = window.setTimeout(() => (faded.value = true), stageInstant.value ? 0 : 2250)
+})
+/* 왼쪽이 다 비워지면(페이드 1.6초) 오너먼트 레이스를 띄운다. k번째 도착 → k등 카드 */
+const raceOn = ref(false)
+const winners = ref<Record<number, RaceEntry>>({})
+let raceTimer = 0
+watch(faded, (v) => {
+  sceneFaded.value = v
+  window.clearTimeout(raceTimer)
+  if (v) raceTimer = window.setTimeout(() => (raceOn.value = true), stageInstant.value ? 0 : 1700)
+  else {
+    raceOn.value = false
+    winners.value = {}
+  }
+})
+function onRaceFinish(rank: number, entry: RaceEntry) {
+  winners.value = { ...winners.value, [rank]: entry }
+}
+const treeEl = ref<HTMLElement>()
 let unsubDraw: (() => void) | null = null
 watch(
   status,
   (v) => {
     unsubDraw?.()
-    unsubDraw = v === 'ok' ? subscribeDraw((d) => (draw.value = d)) : null
+    unsubDraw = null
+    if (v !== 'ok') return
+    // 로컬 개발 서버에서만: /tv/코드?preview=draw 로 DB 를 건드리지 않고 추첨 연출을 미리 본다
+    if (import.meta.env.DEV && route.query.preview === 'draw') {
+      stageInstant.value = false
+      stage.value = { phase: 'lineup', at: Date.now() }
+      return
+    }
+    let first = true
+    unsubDraw = subscribeDrawStage((st) => {
+      stageInstant.value = first
+      first = false
+      gone.value = new Set()
+      titleOn.value = false
+      stage.value = st
+      if (st) banner.value = null
+    })
   },
   { immediate: true },
 )
+function onDetach(id: string) {
+  gone.value = new Set([...gone.value, id])
+  if (stageInstant.value) return
+  // 오너먼트가 떨어져 나갈 때마다 트리가 움찔한다
+  treeEl.value?.animate(
+    [{ transform: 'none' }, { transform: 'rotate(-0.6deg) translateY(0.3%)' }, { transform: 'rotate(0.4deg)' }, { transform: 'none' }],
+    { duration: 380, easing: 'ease-out' },
+  )
+}
+/* '추첨 시작' 타이틀 주변에서 반짝이는 별 (자리 고정) */
+const twinkle = (n: number) => ({
+  left: `${12 + ((n * 37) % 76)}%`,
+  top: `${22 + ((n * 53) % 50)}%`,
+  animationDelay: `${0.9 + (n % 7) * 0.33}s`,
+  scale: `${0.6 + (n % 4) * 0.25}`,
+})
+const sideOpen = computed(() => panelOpen.value || !!stage.value)
 
 /* 화면 꺼짐 방지 · 커서 숨김 · 전체화면 */
 let wake: WakeLockSentinel | null = null
@@ -150,6 +218,9 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   setAutoParallax(false)
+  window.clearTimeout(fadeTimer)
+  window.clearTimeout(raceTimer)
+  sceneFaded.value = false
   window.clearInterval(hlTimer)
   window.clearTimeout(bannerTimer)
   window.clearTimeout(idleTimer)
@@ -163,7 +234,7 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 </script>
 
 <template>
-  <main :class="['tv', { idle, open: panelOpen }]">
+  <main :class="['tv', { idle, open: sideOpen, lineup: !!stage, faded }]">
     <TvIntro v-if="intro" :key="introKey" :fade-in="introKey > 0" :ready="status === 'ok'" @done="onIntroDone" />
     <div v-if="status === 'checking'" class="msg">TV 화면을 준비하는 중…</div>
     <div v-else-if="status === 'invalid'" class="msg">
@@ -173,20 +244,38 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 
     <template v-else>
       <section class="stage" @click="onStageClick">
-        <div class="tree">
+        <div ref="treeEl" class="tree">
           <WishTree
             :gifts="gifts"
             mode="tv"
-            :highlight-id="highlight"
-            star-button
-            :star-active="panelOpen"
+            :highlight-id="stage ? null : highlight"
+            :hidden-ids="gone"
+            :star-button="!stage"
+            :star-active="sideOpen"
             @star="panelOpen = !panelOpen"
           />
         </div>
+        <Transition name="title">
+          <div v-if="titleOn" class="draw-title" :class="{ instant: stageInstant }">
+            <div class="rays" />
+            <img class="title-img" :src="titleImg" alt="추첨 시작" />
+            <i v-for="n in 14" :key="n" class="tw" :style="twinkle(n)" />
+          </div>
+        </Transition>
       </section>
 
-      <aside class="side" :aria-hidden="!panelOpen" :inert="!panelOpen">
-        <div class="side-inner">
+      <aside class="side" :aria-hidden="!sideOpen" :inert="!sideOpen">
+        <div v-if="stage" class="side-inner lineup-inner">
+          <DrawLineup
+            :gifts="gifts"
+            :run-key="stage.at"
+            :instant="stageInstant"
+            :winners="winners"
+            @hide="onDetach"
+            @done="titleOn = true"
+          />
+        </div>
+        <div v-else class="side-inner">
           <div class="stats">
             <div><span>등록된 소원</span><strong>{{ gifts.length }}개</strong></div>
             <div><span>등록 마감</span><strong>{{ s.registrationOpen ? dday(s.deadline) : '마감' }}</strong></div>
@@ -207,11 +296,16 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
         </div>
       </aside>
 
+      <Transition name="race">
+        <div v-if="raceOn && stage" class="race-area">
+          <DrawRace :key="stage.at" :gifts="gifts" @finish="onRaceFinish" />
+        </div>
+      </Transition>
+
       <Transition name="banner">
         <div v-if="banner" class="banner">{{ banner }}</div>
       </Transition>
 
-      <DrawOverlay :state="draw" :gifts="gifts" />
       <button class="fs" type="button" @click="fullscreen">⛶ 전체화면</button>
       <button v-if="!intro" class="replay" type="button" title="인트로 다시 재생" @click="replayIntro">↻ 인트로</button>
     </template>
@@ -231,7 +325,8 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
 .tv.idle { cursor: none; }
 .msg { flex: 1; align-self: center; text-align: center; font-size: 2.4vh; }
 /* 나무 영역: 패널이 열리면 줄어들어 나무가 왼쪽으로 밀려난다 */
-.stage { flex: 1 1 0; min-width: 0; display: grid; place-items: end center; padding: 3vh 3vw; }
+.stage { position: relative; flex: 1 1 0; min-width: 0; display: grid; place-items: end center; padding: 3vh 3vw; transition: opacity 1.6s ease; }
+.faded .stage { opacity: 0; }
 .tree { width: min(100%, calc((100dvh - 6vh) * 0.909)); }
 /* 정보 패널: 오른쪽 끝 · 위아래 끝까지 꽉 찬 dim 위에 내용을 올린다 */
 .side {
@@ -239,8 +334,8 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
   width: 0;
   height: 100%;
   overflow: hidden;
-  background: rgba(4, 8, 20, 0.72);
-  backdrop-filter: blur(8px);
+  /* backdrop-filter 는 뒤에서 매 프레임 움직이는 배경을 계속 다시 흐리게 해 무겁다: 불투명도로 대신 */
+  background: rgba(4, 8, 20, 0.86);
   box-shadow: -2vh 0 6vh rgba(0, 0, 0, 0.35);
   transition: width var(--slide);
 }
@@ -260,8 +355,74 @@ const fullscreen = () => (document.fullscreenElement ? document.exitFullscreen()
   transition: opacity 0.4s ease, translate var(--slide);
 }
 .open .side-inner { opacity: 1; translate: 0 0; transition-delay: 0.12s, 0s; }
+/* 추첨 무대: 패널은 비운 채 열리고 카드만 세워진다 */
+.lineup-inner { padding: 0; display: block; overflow: hidden; }
+.lineup .side { background: rgba(4, 8, 20, 0.8); }
+
+/* 카드가 다 세워지면 나무 영역만 어둡게 덮고 '추첨 시작' 타이틀 */
+.draw-title {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 48%, rgba(10, 14, 30, 0.5), rgba(2, 4, 12, 0.82) 70%);
+  pointer-events: none;
+}
+.rays {
+  position: absolute;
+  width: 160vmax;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 220, 140, 0.13) 0deg 6deg, transparent 6deg 18deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 42%);
+  animation: rays-in 1.2s ease-out 0.3s both, spin 40s linear infinite;
+}
+@keyframes rays-in { from { opacity: 0; scale: 0.4; } }
+@keyframes spin { to { rotate: 360deg; } }
+.title-img {
+  position: relative;
+  width: min(92%, 120vh);
+  animation:
+    title-slam 1.1s cubic-bezier(0.2, 1.4, 0.4, 1) 0.25s both,
+    title-float 4s ease-in-out 1.4s infinite;
+}
+@keyframes title-slam {
+  0% { opacity: 0; scale: 2.6; filter: blur(2vh) brightness(3); }
+  45% { opacity: 1; filter: blur(0) brightness(1.8); }
+  100% { opacity: 1; scale: 1; filter: blur(0) brightness(1); }
+}
+@keyframes title-float {
+  0%, 100% { translate: 0 0; filter: brightness(1); }
+  50% { translate: 0 -1.2%; filter: brightness(1.18); }
+}
+.tw {
+  position: absolute;
+  width: 2.4vh;
+  aspect-ratio: 1;
+  background: #fff6dc;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 1vh #ffd98a);
+  animation: tw 2.2s ease-in-out infinite both;
+}
+@keyframes tw {
+  0%, 100% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(90deg); }
+}
+.draw-title.instant .title-img,
+.draw-title.instant .rays { animation-delay: 0s; }
+.title-enter-active { transition: opacity 0.6s ease; }
+.title-leave-active { transition: opacity 0.4s ease; }
+.title-enter-from, .title-leave-to { opacity: 0; }
+
+/* 오너먼트 레이스: 비워진 왼쪽 영역 전체 */
+.race-area { position: absolute; top: 0; bottom: 0; left: 0; right: var(--panel-w); z-index: 20; }
+.race-enter-active { transition: opacity 1s ease; }
+.race-leave-active { transition: opacity 0.4s ease; }
+.race-enter-from, .race-leave-to { opacity: 0; }
+
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh; }
-.stats div { padding: 1.8vh; border-radius: 1.6vh; background: rgba(16, 27, 52, 0.78); text-align: center; backdrop-filter: blur(6px); }
+.stats div { padding: 1.8vh; border-radius: 1.6vh; background: rgba(16, 27, 52, 0.85); text-align: center; }
 .stats span { display: block; color: var(--text-dim); font-size: 1.6vh; }
 .stats strong { font-size: 4vh; color: var(--cream); }
 .recent { list-style: none; margin: 0; padding: 1.4vh 1.8vh; border-radius: 1.6vh; background: rgba(8, 14, 30, 0.6); display: flex; flex-direction: column; gap: 1vh; }

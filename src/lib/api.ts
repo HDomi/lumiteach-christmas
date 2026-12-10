@@ -25,6 +25,7 @@ import {
   type Invite,
   type Member,
   type MemberPrivate,
+  type Ornament,
   type Settings,
 } from './types'
 
@@ -142,7 +143,14 @@ export async function isNicknameTaken(nickname: string) {
   return s.exists()
 }
 
-export async function joinWithInvite(p: { uid: string; code: string; realName: string; nickname: string; pin: string }) {
+export async function joinWithInvite(p: {
+  uid: string
+  code: string
+  realName: string
+  nickname: string
+  pin: string
+  ornament: Ornament
+}) {
   const mid = push(child(ref(db), 'members')).key!
   await update(ref(db), {
     [`members/${mid}`]: {
@@ -150,6 +158,7 @@ export async function joinWithInvite(p: { uid: string; code: string; realName: s
       joinedAt: serverTimestamp(),
       createdBy: p.uid,
       inviteCode: p.code,
+      ornament: { shape: p.ornament.shape, color: p.ornament.color },
     },
     [`memberPrivate/${mid}`]: { realName: p.realName.trim(), pin: p.pin },
     [`nicknames/${nicknameKey(p.nickname.trim())}`]: mid,
@@ -315,83 +324,19 @@ export const saveBudget = (c: BudgetCounts) => set(ref(db, 'budget/counts'), c)
 
 /* ───────── 추첨 ───────── */
 
-export interface DrawParticipant {
-  id: string
-  name: string
-  memberId?: string
-  createdAt: number
-}
-export interface DrawResult {
-  giftId: string
-  participantId: string
-  drawnAt: number
-  round: number
-}
-export interface DrawCurrent {
-  round: number
-  giftId: string
-  participantId: string
-  /** spinning: 연출 중, revealed: 공개됨 */
-  phase: 'spinning' | 'revealed'
+/**
+ * TV 추첨 무대. 어드민이 '추첨 시작'을 누르면 lineup 이 되고, TV 는 오너먼트를 떨어뜨려
+ * 선물 카드를 비싼 순으로 세운 뒤 '추첨 시작' 타이틀을 띄운다. at 이 바뀌면 처음부터 다시 연출한다.
+ */
+export interface DrawStage {
+  phase: 'lineup'
   at: number
 }
-export interface DrawState {
-  participants: DrawParticipant[]
-  results: DrawResult[]
-  current: DrawCurrent | null
-}
 
-export const subscribeDraw = (cb: (d: DrawState) => void, onError?: (e: Error) => void): Unsub =>
-  listen(
-    'draw',
-    (s) => {
-      const v = s.val() ?? {}
-      const participants = Object.entries((v.participants ?? {}) as Record<string, Omit<DrawParticipant, 'id'>>)
-        .map(([id, o]) => ({ ...o, id }))
-        .sort((a, b) => a.createdAt - b.createdAt)
-      const results = Object.entries((v.results ?? {}) as Record<string, Omit<DrawResult, 'giftId'>>)
-        .map(([giftId, o]) => ({ ...o, giftId }))
-        .sort((a, b) => a.round - b.round)
-      cb({ participants, results, current: v.current ?? null })
-    },
-    onError,
-  )
+export const subscribeDrawStage = (cb: (s: DrawStage | null) => void, onError?: (e: Error) => void): Unsub =>
+  listen('draw/stage', (s) => cb(s.val()), onError)
 
-export async function addParticipants(list: { name: string; memberId?: string }[]) {
-  const patch: Record<string, unknown> = {}
-  for (const p of list) {
-    const id = push(child(ref(db), 'draw/participants')).key!
-    patch[`draw/participants/${id}`] = { name: p.name, ...(p.memberId ? { memberId: p.memberId } : {}), createdAt: Date.now() }
-  }
-  if (Object.keys(patch).length) await update(ref(db), patch)
-}
+export const startDrawStage = () => set(ref(db, 'draw/stage'), { phase: 'lineup', at: Date.now() })
 
-export const removeParticipant = (id: string) => set(ref(db, `draw/participants/${id}`), null)
-
-const pick = <T>(arr: T[]): T => arr[crypto.getRandomValues(new Uint32Array(1))[0] % arr.length]
-
-/** 아직 안 뽑힌 참여자 한 명과 아직 안 나간 구매 확정 선물 하나를 무작위로 짝짓는다 */
-export async function drawNext(state: DrawState, purchasedGiftIds: string[]) {
-  const usedGifts = new Set(state.results.map((r) => r.giftId))
-  const winners = new Set(state.results.map((r) => r.participantId))
-  const people = state.participants.filter((p) => !winners.has(p.id))
-  const gifts = purchasedGiftIds.filter((g) => !usedGifts.has(g))
-  if (!people.length) throw new Error('NO_PARTICIPANT')
-  if (!gifts.length) throw new Error('NO_GIFT')
-  const participant = pick(people)
-  const giftId = pick(gifts)
-  const round = state.results.length + 1
-  const now = Date.now()
-  await update(ref(db), {
-    [`draw/results/${giftId}`]: { participantId: participant.id, drawnAt: now, round },
-    [`draw/winners/${participant.id}`]: giftId,
-    'draw/current': { round, giftId, participantId: participant.id, phase: 'spinning', at: now },
-  })
-}
-
-export const revealCurrent = () => set(ref(db, 'draw/current/phase'), 'revealed')
-export const clearCurrent = () => set(ref(db, 'draw/current'), null)
-
-export async function resetDraw() {
-  await update(ref(db), { 'draw/results': null, 'draw/winners': null, 'draw/current': null })
-}
+/** 추첨 무대를 처음으로 (예전 한 명씩 뽑기 데이터가 남아 있어도 같이 지운다) */
+export const resetDraw = () => set(ref(db, 'draw'), null)

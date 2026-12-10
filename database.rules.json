@@ -97,6 +97,18 @@
         "inviteCode": {
           ".validate": "newData.isString()"
         },
+        "ornament": {
+          ".validate": "newData.hasChildren(['shape', 'color'])",
+          "shape": {
+            ".validate": "newData.isString() && newData.val().matches(/^(ball|bell|star|gift|drop)$/)"
+          },
+          "color": {
+            ".validate": "newData.isString() && newData.val().matches(/^(red|gold|green|pink|cream|blue)$/)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
         "$other": {
           ".validate": false
         }
@@ -218,15 +230,20 @@
     "draw": {
       ".read": "auth != null",
       ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val())",
-      "results": {
-        "$gid": {
-          ".validate": "!data.exists()"
+      "stage": {
+        ".validate": "newData.hasChildren(['phase', 'at'])",
+        "phase": {
+          ".validate": "newData.isString() && newData.val().matches(/^(lineup)$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
         }
       },
-      "winners": {
-        "$pid": {
-          ".validate": "!data.exists()"
-        }
+      "$other": {
+        ".validate": false
       }
     }
   }

@@ -92,6 +92,8 @@ export interface Member {
   joinedAt: number
   createdBy: string
   inviteCode: string
+  /** 트리에 걸리는 내 오너먼트 (참여할 때 고른다. 예전 참여자는 없을 수 있다) */
+  ornament?: Ornament
 }
 
 export interface MemberPrivate {
