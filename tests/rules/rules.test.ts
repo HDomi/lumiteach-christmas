@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 function joinPatch(uid: string, mid: string, nickname: string, code = 'INV1', pin = '1234') {
   return {
-    [`members/${mid}`]: { nickname, joinedAt: TS, createdBy: uid, inviteCode: code, ornament: { shape: 'bell', color: 'gold' } },
+    [`members/${mid}`]: { nickname, joinedAt: TS, createdBy: uid, ornament: { shape: 'bell', color: 'gold' } },
     [`memberPrivate/${mid}`]: { realName: '홍길동', pin },
     [`nicknames/${nickname.toLowerCase().replaceAll(' ', '')}`]: mid,
     [`uidMember/${uid}`]: mid,
@@ -118,6 +118,13 @@ describe('초대 링크로 참여', () => {
     await assertFails(join('u1', 'm1', '루미', 'OFF'))
     await assertFails(join('u2', 'm2', '루미2', 'OLD'))
     await assertFails(join('u3', 'm3', '루미3', 'NOPE'))
+  })
+  it('참여자에는 초대 코드를 남기지 않고, 초대 기록(viewers) 없이는 참여할 수 없다', async () => {
+    const { [`viewers/u1`]: _viewer, ...noViewer } = joinPatch('u1', 'm1', '루미')
+    await assertFails(db('u1').ref().update(noViewer))
+    const withCode = joinPatch('u2', 'm2', '루미2')
+    ;(withCode['members/m2'] as Record<string, unknown>).inviteCode = 'INV1'
+    await assertFails(db('u2').ref().update(withCode))
   })
   it('닉네임은 대소문자 · 공백이 달라도 중복으로 본다', async () => {
     await assertSucceeds(join('u1', 'm1', 'Lumi Kim'))

@@ -145,7 +145,7 @@ PEOPLE.forEach(([realName, nickname, giftName, rawPrice, message], i) => {
   const joinedAt = now - (30 - i) * 3 * 3600_000
   const anonymous = ANON.has(i)
   // 참여자 오너먼트는 아래 backfill 에서 (옛 규칙에서도 나머지는 들어가게)
-  patch[`members/${mid}`] = { nickname, joinedAt, createdBy: user.uid, inviteCode: 'seed-demo' }
+  patch[`members/${mid}`] = { nickname, joinedAt, createdBy: user.uid }
   patch[`memberPrivate/${mid}`] = { realName, pin: String(1000 + ((i * 7919) % 9000)) }
   patch[`nicknames/${nickname.toLowerCase().replaceAll(' ', '')}`] = mid
   patch[`gifts/${gid}`] = {

@@ -48,7 +48,6 @@ async function remove(m: Member) {
             <th class="num">건 선물</th>
             <th>PIN</th>
             <th>참여 시각</th>
-            <th>초대 코드</th>
             <th></th>
           </tr>
         </thead>
@@ -59,11 +58,10 @@ async function remove(m: Member) {
             <td class="num">{{ giftCount[m.id] ?? 0 }}</td>
             <td class="code">{{ showPin ? privates[m.id]?.pin : '••••' }}</td>
             <td class="muted">{{ dateTime(m.joinedAt) }}</td>
-            <td class="code">{{ m.inviteCode }}</td>
             <td><button class="btn btn-danger btn-sm" @click="remove(m)">삭제</button></td>
           </tr>
           <tr v-if="!list.length">
-            <td colspan="7" class="muted center">아직 참여자가 없어요</td>
+            <td colspan="6" class="muted center">아직 참여자가 없어요</td>
           </tr>
         </tbody>
       </table>

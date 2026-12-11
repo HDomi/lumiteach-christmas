@@ -84,7 +84,7 @@
       "$mid": {
         ".read": "auth != null && root.child('uidMember').child(auth.uid).val() === $mid",
         ".write": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (auth != null && !data.exists() && newData.exists())",
-        ".validate": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (newData.hasChildren(['nickname', 'joinedAt', 'createdBy', 'inviteCode']) && newData.child('createdBy').val() === auth.uid && newData.child('joinedAt').val() === now && root.child('invites').child(newData.child('inviteCode').val()).child('active').val() === true && (root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val() === 0 || now < root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val()) && newData.parent().parent().child('nicknames').child(newData.child('nickname').val().toLowerCase().replace(' ', '')).val() === $mid && newData.parent().parent().child('memberPrivate').child($mid).exists() && newData.parent().parent().child('uidMember').child(auth.uid).val() === $mid)",
+        ".validate": "(auth != null && root.child('config').child('adminPassword').isString() && root.child('config').child('adminPassword').val().length >= 6 && root.child('adminSessions').child(auth.uid).val() === root.child('config').child('adminPassword').val()) || (newData.hasChildren(['nickname', 'joinedAt', 'createdBy']) && newData.child('createdBy').val() === auth.uid && newData.child('joinedAt').val() === now && newData.parent().parent().child('viewers').child(auth.uid).child('via').val() === 'invite' && root.child('invites').child(newData.parent().parent().child('viewers').child(auth.uid).child('code').val() + '').child('active').val() === true && (root.child('invites').child(newData.parent().parent().child('viewers').child(auth.uid).child('code').val() + '').child('expiresAt').val() === 0 || now < root.child('invites').child(newData.parent().parent().child('viewers').child(auth.uid).child('code').val() + '').child('expiresAt').val()) && newData.parent().parent().child('nicknames').child(newData.child('nickname').val().toLowerCase().replace(' ', '')).val() === $mid && newData.parent().parent().child('memberPrivate').child($mid).exists() && newData.parent().parent().child('uidMember').child(auth.uid).val() === $mid)",
         "nickname": {
           ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 12 && !newData.val().matches(/[.$#\\[\\]\\/]/)"
         },
@@ -92,9 +92,6 @@
           ".validate": "newData.isNumber()"
         },
         "createdBy": {
-          ".validate": "newData.isString()"
-        },
-        "inviteCode": {
           ".validate": "newData.isString()"
         },
         "ornament": {

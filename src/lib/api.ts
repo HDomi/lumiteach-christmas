@@ -157,7 +157,6 @@ export async function joinWithInvite(p: {
       nickname: p.nickname.trim(),
       joinedAt: serverTimestamp(),
       createdBy: p.uid,
-      inviteCode: p.code,
       ornament: { shape: p.ornament.shape, color: p.ornament.color },
     },
     [`memberPrivate/${mid}`]: { realName: p.realName.trim(), pin: p.pin },

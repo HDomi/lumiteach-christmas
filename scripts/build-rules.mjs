@@ -42,12 +42,17 @@ const giftCreate = [
 ].join(' && ')
 
 const NICK_KEY = "newData.child('nickname').val().toLowerCase().replace(' ', '')"
+// 초대 링크 확인: 참여자에는 초대 코드를 남기지 않는다(링크가 하나뿐이라).
+// 같은 쓰기의 viewers/{uid} 에 적힌 코드가 지금 살아 있는 초대 링크인지로 확인한다
+const JOIN_VIEWER = `${NEW_ROOT}.child('viewers').child(auth.uid)`
+const JOIN_INVITE = `root.child('invites').child(${JOIN_VIEWER}.child('code').val() + '')`
 const memberCreate = [
-  "newData.hasChildren(['nickname', 'joinedAt', 'createdBy', 'inviteCode'])",
+  "newData.hasChildren(['nickname', 'joinedAt', 'createdBy'])",
   "newData.child('createdBy').val() === auth.uid",
   "newData.child('joinedAt').val() === now",
-  "root.child('invites').child(newData.child('inviteCode').val()).child('active').val() === true",
-  "(root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val() === 0 || now < root.child('invites').child(newData.child('inviteCode').val()).child('expiresAt').val())",
+  `${JOIN_VIEWER}.child('via').val() === 'invite'`,
+  `${JOIN_INVITE}.child('active').val() === true`,
+  `(${JOIN_INVITE}.child('expiresAt').val() === 0 || now < ${JOIN_INVITE}.child('expiresAt').val())`,
   `${NEW_ROOT}.child('nicknames').child(${NICK_KEY}).val() === $mid`,
   `${NEW_ROOT}.child('memberPrivate').child($mid).exists()`,
   `${NEW_ROOT}.child('uidMember').child(auth.uid).val() === $mid`,
@@ -152,7 +157,6 @@ const rules = {
         nickname: { '.validate': `${str(2, 12)} && !newData.val().matches(/[.$#\\[\\]\\/]/)` },
         joinedAt: { '.validate': 'newData.isNumber()' },
         createdBy: { '.validate': 'newData.isString()' },
-        inviteCode: { '.validate': 'newData.isString()' },
         // 트리에 걸리는 내 오너먼트 (참여할 때 고른다. 선물과 사람이 1:1 이라 오너먼트는 사람 것)
         ornament: ORNAMENT,
         $other: { '.validate': false },
